@@ -40,7 +40,6 @@
       color: var(--ink-dark);
     }
 
-    /* Phaser親要素: flex等による右寄り競合を防ぐためfixedで画面100%を厳密指定 */
     #game-container {
       position: fixed;
       top: 0;
@@ -54,7 +53,6 @@
       background-color: var(--bg-paper);
     }
 
-    /* 高解像度内部CanvasをCSSで100%表示にフィットさせる（ボヤけ＆右寄り完全防止） */
     #game-container canvas {
       display: block;
       width: 100% !important;
@@ -63,7 +61,7 @@
       padding: 0 !important;
     }
 
-    /* 解説一覧モーダルシート（HTML/CSSによる快適スクロール） */
+    /* 解説一覧モーダルシート */
     #review-modal {
       position: fixed;
       inset: 0;
@@ -201,13 +199,8 @@
       color: #fff;
     }
 
-    .badge-judge.ok {
-      background: var(--accent-teal);
-    }
-
-    .badge-judge.ng {
-      background: var(--accent-vermilion);
-    }
+    .badge-judge.ok { background: var(--accent-teal); }
+    .badge-judge.ng { background: var(--accent-vermilion); }
 
     .review-qid {
       font-family: monospace;
@@ -255,8 +248,6 @@
 </head>
 <body>
   <div id="game-container"></div>
-
-  <!-- ローカル環境等で手動JSON読込するためのinput -->
   <input type="file" id="json-file-input" accept=".json,application/json" />
 
   <!-- 全12問 結果・解説モーダル -->
@@ -273,7 +264,7 @@
   <script>
     /**
      * ============================================================================
-     * 1. ゲームバランス調整パラメーター（後から数値を簡単に書き換えて調整可能）
+     * 1. ゲームバランス調整パラメーター
      * ============================================================================
      */
     const GAME_BALANCE = {
@@ -281,13 +272,11 @@
       dangerThresholdSec: 3.0,     // 緊迫演出（振動・赤枠脈動・警告音）の開始残り秒数
       totalQuestions: 12,          // 1プレイあたりの出題数
 
-      // スコア計算パラメーター
       baseScorePerCorrect: 500,    // 1問正解あたりの基礎点
       maxSpeedBonusPerQ: 350,      // 残り時間100%時の最大スピードボーナス点
-      comboStepBonus: 60,          // 連続正解1コンボごとの加算点（2連続=+60, 3連続=+120...）
+      comboStepBonus: 60,          // 連続正解1コンボごとの加算点
       maxComboBonusPerQ: 450,      // 1問あたりのコンボボーナス上限
 
-      // 鉱物鑑定レア度抽選テーブル（獲得スコアに応じた重み付け抽選）
       rarityTiers: [
         { minScore: 11200, weights: { SSS: 48, SS: 36, S: 14, A: 2,  B: 0,  N: 0  } },
         { minScore: 9500,  weights: { SSS: 18, SS: 42, S: 30, A: 10, B: 0,  N: 0  } },
@@ -300,7 +289,7 @@
 
     /**
      * ============================================================================
-     * 2. カラー＆スタイル定数（和モダン・資格実務書＆レトロ携帯機風）
+     * 2. カラー＆スタイル定数
      * ============================================================================
      */
     const THEME = {
@@ -330,41 +319,41 @@
      */
     const MINERALS_25 = [
       // SSS (2種)
-      { id: 'diamond', name: 'ダイヤモンド', rarity: 'SSS', shape: 'brilliant', colors: ['#ffffff', '#dff6ff', '#9ad9f5', '#5aa9d6', '#2c4d6b'], desc: 'モース硬度10の至高の輝き。管理組合運営の盤石なる知識の結晶。' },
-      { id: 'alexandrite', name: 'アレキサンドライト', rarity: 'SSS', shape: 'octahedron', colors: ['#e8fff8', '#3ca385', '#1d695e', '#7c2d73', '#3b153c'], desc: '昼は青緑、夜は赤紫へ変色する皇帝の宝石。難問を見抜く二面性の眼力。' },
+      { id: 'diamond', name: 'ダイヤモンド', rarity: 'SSS', shape: 'brilliant', colors: ['#ffffff', '#e3f7ff', '#9ad9f5', '#529ec9', '#1e3954'], desc: 'モース硬度10の至高の輝き。管理組合運営の盤石なる知識の結晶。' },
+      { id: 'alexandrite', name: 'アレキサンドライト', rarity: 'SSS', shape: 'octahedron', colors: ['#ebfff8', '#38b08e', '#1c6e62', '#822c78', '#331036'], desc: '昼は青緑、夜は赤紫へ変色する皇帝の宝石。難問を見抜く二面性の眼力。' },
 
       // SS (3種)
-      { id: 'ruby', name: 'ルビー', rarity: 'SS', shape: 'brilliant', colors: ['#ffd6de', '#f24b6a', '#c91839', '#870b24', '#450512'], desc: '情熱の紅玉（コランダム）。区分所有法の核心を射抜く鋭き審美眼。' },
-      { id: 'sapphire', name: 'サファイア', rarity: 'SS', shape: 'brilliant', colors: ['#d9ebff', '#4b8bf5', '#1d4ed8', '#142d82', '#0b1742'], desc: '透徹なる蒼玉。冷静沈着な規約解釈とタイムマネジメントの証。' },
-      { id: 'emerald', name: 'エメラルド', rarity: 'SS', shape: 'hexPrism', colors: ['#d8fce7', '#38c976', '#118c4f', '#0a5932', '#06331c'], desc: '悠久の翠玉。複雑な建築・設備基準をも見通す深い洞察力。' },
+      { id: 'ruby', name: 'ルビー', rarity: 'SS', shape: 'brilliant', colors: ['#ffe0e7', '#f5496c', '#c91637', '#800a21', '#3b040f'], desc: '情熱の紅玉（コランダム）。区分所有法の核心を射抜く鋭き審美眼。' },
+      { id: 'sapphire', name: 'サファイア', rarity: 'SS', shape: 'brilliant', colors: ['#deeeff', '#4f8ff7', '#1e4fd6', '#132c80', '#09153d'], desc: '透徹なる蒼玉。冷静沈着な規約解釈とタイムマネジメントの証。' },
+      { id: 'emerald', name: 'エメラルド', rarity: 'SS', shape: 'hexPrism', colors: ['#dcfae8', '#36cc77', '#108c4e', '#095730', '#042b17'], desc: '悠久の翠玉。複雑な建築・設備基準をも見通す深い洞察力。' },
 
       // S (5種)
-      { id: 'opal', name: 'オパール', rarity: 'S', shape: 'cabochon', colors: ['#ffffff', '#bbf7e6', '#ffd1dc', '#99d5ff', '#5e6b8c'], desc: '虹色の遊色効果を宿す貴蛋白石。多彩な出題分野に自在に対応。' },
-      { id: 'tanzanite', name: 'タンザナイト', rarity: 'S', shape: 'hexPrism', colors: ['#e3dfff', '#7f70f5', '#4c3ec7', '#2c2282', '#171147'], desc: '夕暮れのキリマンジャロを映す青紫石。高い集中力が光る好成績。' },
-      { id: 'aquamarine', name: 'アクアマリン', rarity: 'S', shape: 'hexPrism', colors: ['#e8fcff', '#8be3f5', '#3db5cf', '#1f7a91', '#10424f'], desc: '穏やかな海藍石。淀みないスピード回答で波に乗る実力者。' },
-      { id: 'imperial_topaz', name: 'インペリアルトパーズ', rarity: 'S', shape: 'hexPrism', colors: ['#fff3d6', '#f7b955', '#d97c1e', '#96490b', '#4d2304'], desc: '気品あふれるシェリー酒色の皇帝黄玉。安定した得点力の象徴。' },
-      { id: 'paraiba', name: 'パライバトルマリン', rarity: 'S', shape: 'cluster', colors: ['#e0ffff', '#3cf0e4', '#08b5b8', '#07717d', '#043b42'], desc: '鮮烈なネオンブルーの電気石。閃きと瞬発力に優れた快心の出来。' },
+      { id: 'opal', name: 'オパール', rarity: 'S', shape: 'cabochon', colors: ['#ffffff', '#baf7e5', '#ffccd8', '#94d2ff', '#4b5775'], desc: '虹色の遊色効果を宿す貴蛋白石。多彩な出題分野に自在に対応。' },
+      { id: 'tanzanite', name: 'タンザナイト', rarity: 'S', shape: 'hexPrism', colors: ['#e6e3ff', '#8273f7', '#4b3dc7', '#2b2080', '#140e40'], desc: '夕暮れのキリマンジャロを映す青紫石。高い集中力が光る好成績。' },
+      { id: 'aquamarine', name: 'アクアマリン', rarity: 'S', shape: 'hexPrism', colors: ['#ebfcff', '#8ae3f5', '#3bb4cf', '#1d788f', '#0d3b47'], desc: '穏やかな海藍石。淀みないスピード回答で波に乗る実力者。' },
+      { id: 'imperial_topaz', name: 'インペリアルトパーズ', rarity: 'S', shape: 'hexPrism', colors: ['#fff5db', '#f7ba54', '#d97b1c', '#94470a', '#451f03'], desc: '気品あふれるシェリー酒色の皇帝黄玉。安定した得点力の象徴。' },
+      { id: 'paraiba', name: 'パライバトルマリン', rarity: 'S', shape: 'cluster', colors: ['#e3ffff', '#3af2e6', '#07b5b8', '#066f7a', '#03343b'], desc: '鮮烈なネオンブルーの電気石。閃きと瞬発力に優れた快心の出来。' },
 
       // A (5種)
-      { id: 'amethyst', name: 'アメジスト', rarity: 'A', shape: 'cluster', colors: ['#f3e3ff', '#b56df0', '#7e33bd', '#4f1b7d', '#290c42'], desc: '誠実と調和の紫水晶。基礎論点を着実に押さえた堅実な回答ぶり。' },
-      { id: 'garnet', name: 'ガーネット', rarity: 'A', shape: 'octahedron', colors: ['#ffd9d4', '#cf4438', '#911f17', '#590f0a', '#2e0604'], desc: '実りの柘榴石。地道な反復演習が確かな実力へと結実しています。' },
-      { id: 'peridot', name: 'ペリドット', rarity: 'A', shape: 'octahedron', colors: ['#f2ffd6', '#a8e048', '#6da81d', '#436b0c', '#223805'], desc: '太陽の石・橄欖石。迷いを振り払う明快な判断が光ります。' },
-      { id: 'spinel', name: 'スピネル', rarity: 'A', shape: 'octahedron', colors: ['#ffe0ec', '#f05995', '#b82562', '#75123b', '#3d071d'], desc: '八面体結晶が美しい尖晶石。もう一段の飛躍で上位宝石も目前。' },
-      { id: 'blue_zircon', name: 'ブルージルコン', rarity: 'A', shape: 'brilliant', colors: ['#e3fbff', '#6bd4f0', '#2396ba', '#135c75', '#09303d'], desc: '高い屈折率で煌めく風信子石。正確な条文知識が磨かれています。' },
+      { id: 'amethyst', name: 'アメジスト', rarity: 'A', shape: 'cluster', colors: ['#f5e6ff', '#b76ef2', '#7d31bd', '#4d197a', '#240a3b'], desc: '誠実と調和の紫水晶。基礎論点を着実に押さえた堅実な回答ぶり。' },
+      { id: 'garnet', name: 'ガーネット', rarity: 'A', shape: 'octahedron', colors: ['#ffded9', '#d14336', '#8f1d15', '#570e09', '#290503'], desc: '実りの柘榴石。地道な反復演習が確かな実力へと結実しています。' },
+      { id: 'peridot', name: 'ペリドット', rarity: 'A', shape: 'octahedron', colors: ['#f4ffd9', '#aae346', '#6ca81b', '#41690b', '#1e3304'], desc: '太陽の石・橄欖石。迷いを振り払う明快な判断が光ります。' },
+      { id: 'spinel', name: 'スピネル', rarity: 'A', shape: 'octahedron', colors: ['#ffe3ee', '#f25795', '#b82360', '#731039', '#38061a'], desc: '八面体結晶が美しい尖晶石。もう一段の飛躍で上位宝石も目前。' },
+      { id: 'blue_zircon', name: 'ブルージルコン', rarity: 'A', shape: 'brilliant', colors: ['#e6fcff', '#6ad4f0', '#2195ba', '#125a73', '#072b38'], desc: '高い屈折率で煌めく風信子石。正確な条文知識が磨かれています。' },
 
       // B (5種)
-      { id: 'lapis', name: 'ラピスラズリ', rarity: 'B', shape: 'cabochon', colors: ['#d9c26c', '#3d66c4', '#1d3a8a', '#122459', '#091230'], desc: '金色のパイライトが瞬く瑠璃石。古今の知恵を蓄える修練の途上。' },
-      { id: 'turquoise', name: 'ターコイズ', rarity: 'B', shape: 'cabochon', colors: ['#d9fff9', '#4cc9bd', '#22968b', '#18635c', '#2b2623'], desc: '旅人を守るトルコ石。苦手単元を補強すれば一気にスコアが伸びます。' },
-      { id: 'malachite', name: 'マラカイト', rarity: 'B', shape: 'banded', colors: ['#b8f5cf', '#42b871', '#1b7d43', '#0e4d28', '#062914'], desc: '縞模様が美しい孔雀石。条文の細かな例外規定を丁寧に確認しよう。' },
-      { id: 'fluorite', name: 'フローライト', rarity: 'B', shape: 'octahedron', colors: ['#dcfff5', '#68d4b8', '#5e7ce0', '#453a94', '#221c4d'], desc: '天才の石と呼ばれる蛍石。思考の整理で正答率がさらに安定します。' },
-      { id: 'moonstone', name: 'ムーンストーン', rarity: 'B', shape: 'cabochon', colors: ['#ffffff', '#dcebff', '#b8cce8', '#879ab8', '#4f5d75'], desc: '青白いシラーが浮かぶ月長石。焦らず一問ずつ根拠を確かめよう。' },
+      { id: 'lapis', name: 'ラピスラズリ', rarity: 'B', shape: 'cabochon', colors: ['#ebd375', '#3e68c7', '#1c398a', '#112257', '#070f2b'], desc: '金色のパイライトが瞬く瑠璃石。古今の知恵を蓄える修練の途上。' },
+      { id: 'turquoise', name: 'ターコイズ', rarity: 'B', shape: 'cabochon', colors: ['#dcfff9', '#4ac9bd', '#20968b', '#16615a', '#26211e'], desc: '旅人を守るトルコ石。苦手単元を補強すれば一気にスコアが伸びます。' },
+      { id: 'malachite', name: 'マラカイト', rarity: 'B', shape: 'banded', colors: ['#bcf7d2', '#40b870', '#197d42', '#0d4a26', '#052411'], desc: '縞模様が美しい孔雀石。条文の細かな例外規定を丁寧に確認しよう。' },
+      { id: 'fluorite', name: 'フローライト', rarity: 'B', shape: 'octahedron', colors: ['#e0fff6', '#66d4b7', '#5c7be0', '#433891', '#1e1947'], desc: '天才の石と呼ばれる蛍石。思考の整理で正答率がさらに安定します。' },
+      { id: 'moonstone', name: 'ムーンストーン', rarity: 'B', shape: 'cabochon', colors: ['#ffffff', '#deedff', '#b5cae8', '#8296b5', '#47546b'], desc: '青白いシラーが浮かぶ月長石。焦らず一問ずつ根拠を確かめよう。' },
 
       // N (5種)
-      { id: 'quartz', name: '水晶', rarity: 'N', shape: 'cluster', colors: ['#ffffff', '#edf5f7', '#cadce0', '#96aeb5', '#586c73'], desc: 'すべてを浄化する透明な石英結晶。まずは基本条文の反復から始めよう。' },
-      { id: 'citrine', name: 'シトリン', rarity: 'N', shape: 'hexPrism', colors: ['#fffbe0', '#f5d467', '#cca029', '#8c6812', '#4a3507'], desc: '温かな黄金色の黄水晶。解説シートを読み込めば次は一気に得点アップ！' },
-      { id: 'pyrite', name: 'パイライト', rarity: 'N', shape: 'octahedron', colors: ['#fff9db', '#d9c47e', '#a38d49', '#6e5d2a', '#3b3114'], desc: '金属光沢を放つ黄鉄鉱。ひっかけ選択肢を見抜く訓練を重ねよう。' },
-      { id: 'obsidian', name: 'オブシディアン', rarity: 'N', shape: 'banded', colors: ['#9ca8ab', '#4d5659', '#292f30', '#171b1c', '#0a0c0d'], desc: '鋭い断面を持つ黒曜石。悔しさをバネに解説一覧で弱点を斬ろう。' },
-      { id: 'hematite', name: 'ヘマタイト', rarity: 'N', shape: 'cabochon', colors: ['#e3e8eb', '#95a1a8', '#5c666b', '#363c40', '#1a1d1f'], desc: '重厚な銀黒色の赤鉄鉱。一歩ずつ基礎を固めれば必ず道は拓けます。' }
+      { id: 'quartz', name: '水晶', rarity: 'N', shape: 'cluster', colors: ['#ffffff', '#edf6f7', '#c7dbe0', '#91aab2', '#51656b'], desc: 'すべてを浄化する透明な石英結晶。まずは基本条文の反復から始めよう。' },
+      { id: 'citrine', name: 'シトリン', rarity: 'N', shape: 'hexPrism', colors: ['#fffce3', '#f5d464', '#cca027', '#8a6611', '#453106'], desc: '温かな黄金色の黄水晶。解説シートを読み込めば次は一気に得点アップ！' },
+      { id: 'pyrite', name: 'パイライト', rarity: 'N', shape: 'octahedron', colors: ['#fffadb', '#dec87e', '#a68f47', '#6e5c28', '#362c11'], desc: '金属光沢を放つ黄鉄鉱。ひっかけ選択肢を見抜く訓練を重ねよう。' },
+      { id: 'obsidian', name: 'オブシディアン', rarity: 'N', shape: 'banded', colors: ['#a6b3b8', '#525c5f', '#2b3133', '#171b1c', '#090b0c'], desc: '鋭い断面を持つ黒曜石。悔しさをバネに解説一覧で弱点を斬ろう。' },
+      { id: 'hematite', name: 'ヘマタイト', rarity: 'N', shape: 'cabochon', colors: ['#e8edf0', '#98a5ad', '#5c666b', '#353b3f', '#171a1c'], desc: '重厚な銀黒色の赤鉄鉱。一歩ずつ基礎を固めれば必ず道は拓けます。' }
     ];
 
     const RARITY_STYLE = {
@@ -378,7 +367,7 @@
 
     /**
      * ============================================================================
-     * 4. フォールバック内蔵問題データ（questions.json と完全同一スキーマ）
+     * 4. フォールバック内蔵問題データ
      * ============================================================================
      */
     const FALLBACK_QUESTIONS_DATA = {
@@ -510,84 +499,139 @@
 
     /**
      * ============================================================================
-     * 5. Web Audio シンセサイザー（ブラウザ標準合成効果音）
+     * 5. iOS Chrome / Safari 完全対応 Web Audio シンセサイザー
+     *    ・ネイティブDOMタッチイベントでの即時ロック解除＋無音バッファウォームアップ
+     *    ・iOS 17+ navigator.audioSession.type = 'playback'（マナーモード貫通対応）
+     *    ・resume完了待機再生＆バックグラウンドinterrupted復帰対応
      * ============================================================================
      */
     class SoundFX {
       constructor() {
         this.ctx = null;
         this.muted = false;
+        this.unlocked = false;
+        this.setupGlobalIOSUnlock();
+      }
+
+      setupGlobalIOSUnlock() {
+        const unlockHandler = () => {
+          this.unlock();
+        };
+        // キャプチャフェーズでネイティブのタッチ・ポインター・クリックすべてを捕捉（Phaserに食われる前に解錠）
+        ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click', 'keydown'].forEach(evtName => {
+          window.addEventListener(evtName, unlockHandler, { capture: true, passive: true });
+        });
+
+        // iOS でタブ切り替えや画面ロックから戻った際の interrupted 復帰
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && this.ctx && this.ctx.state !== 'running') {
+            this.ctx.resume().catch(() => {});
+          }
+        });
       }
 
       unlock() {
+        if (this.muted) return;
+
+        // iOS 17+ 対応: サイレントスイッチ（消音モード）中でもメディアとして音を鳴らす設定
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch (e) {}
+
         if (!this.ctx) {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) this.ctx = new AudioCtx();
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
         }
-        if (this.ctx && this.ctx.state === 'suspended') {
+
+        // suspended または iOS 特有の interrupted 状態から復帰
+        if (this.ctx.state !== 'running') {
           this.ctx.resume().catch(() => {});
+        }
+
+        // iOS WebKit 伝統の確実なロック解除：1サンプルの無音バッファを再生してハードウェアを起床させる
+        if (!this.unlocked && this.ctx) {
+          try {
+            const silentBuf = this.ctx.createBuffer(1, 1, 22050);
+            const src = this.ctx.createBufferSource();
+            src.buffer = silentBuf;
+            src.connect(this.ctx.destination);
+            src.start(0);
+            if (this.ctx.state === 'running') {
+              this.unlocked = true;
+            }
+          } catch (e) {}
         }
       }
 
-      tone(freq, duration, type = 'triangle', vol = 0.14, delay = 0, slideTo = null) {
-        if (this.muted || !this.ctx) return;
-        const now = this.ctx.currentTime + delay;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        if (slideTo) {
-          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      tone(freq, duration, type = 'triangle', vol = 0.16, delay = 0, slideTo = null) {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+
+        const scheduleNote = () => {
+          if (!this.ctx || this.muted) return;
+          const now = this.ctx.currentTime + delay + 0.005;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.025);
+        };
+
+        // もし iOS 初回タップ直後で ctx がまだ running になっていない場合、resume() 直後に鳴らす
+        if (this.ctx.state !== 'running') {
+          this.ctx.resume().then(scheduleNote).catch(() => {});
+        } else {
+          scheduleNote();
         }
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(vol, now + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now);
-        osc.stop(now + duration + 0.02);
       }
 
       playTap() {
-        this.unlock();
-        this.tone(620, 0.055, 'triangle', 0.11);
+        this.tone(620, 0.055, 'triangle', 0.13);
       }
 
       playStart() {
-        this.unlock();
-        this.tone(523.25, 0.09, 'triangle', 0.14, 0.00);
-        this.tone(659.25, 0.09, 'triangle', 0.14, 0.08);
-        this.tone(783.99, 0.18, 'triangle', 0.16, 0.16);
+        this.tone(523.25, 0.09, 'triangle', 0.16, 0.00);
+        this.tone(659.25, 0.09, 'triangle', 0.16, 0.08);
+        this.tone(783.99, 0.18, 'triangle', 0.18, 0.16);
       }
 
       playCorrect(combo = 1) {
-        this.unlock();
         const boost = Math.min(combo - 1, 6) * 28;
-        this.tone(660 + boost, 0.09, 'sine', 0.18, 0.00);
-        this.tone(880 + boost, 0.20, 'triangle', 0.18, 0.08);
+        this.tone(660 + boost, 0.09, 'sine', 0.20, 0.00);
+        this.tone(880 + boost, 0.20, 'triangle', 0.20, 0.08);
       }
 
       playWrong() {
-        this.unlock();
-        this.tone(210, 0.14, 'sawtooth', 0.13, 0.00, 165);
-        this.tone(165, 0.24, 'sawtooth', 0.13, 0.11, 125);
+        this.tone(210, 0.14, 'sawtooth', 0.15, 0.00, 165);
+        this.tone(165, 0.24, 'sawtooth', 0.15, 0.11, 125);
       }
 
       playDangerTick(secLeftInt) {
-        this.unlock();
         const base = secLeftInt === 1 ? 1080 : (secLeftInt === 2 ? 940 : 820);
-        this.tone(base, 0.065, 'square', 0.09, 0.00);
-        this.tone(base * 1.12, 0.075, 'square', 0.10, 0.09);
+        this.tone(base, 0.065, 'square', 0.11, 0.00);
+        this.tone(base * 1.12, 0.075, 'square', 0.12, 0.09);
       }
 
       playFanfare(rarity) {
-        this.unlock();
         const highTier = ['SSS', 'SS', 'S'].includes(rarity);
         const notes = highTier
           ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
           : [440, 554.37, 659.25, 880];
         notes.forEach((n, idx) => {
-          this.tone(n, idx === notes.length - 1 ? 0.38 : 0.11, 'triangle', 0.15, idx * 0.085);
+          this.tone(n, idx === notes.length - 1 ? 0.38 : 0.11, 'triangle', 0.17, idx * 0.085);
         });
       }
     }
@@ -693,9 +737,7 @@
 
     /**
      * ============================================================================
-     * 7. ネイティブ高解像度（Super-Sampling DPR）＆ レスポンシブ設計ヘルパー
-     *    Phaser 3.80 Canvas の setResolution バグを完全回避するため、
-     *    Canvas 自体を CSSピクセル × DPR の高精細解像度で生成し、全座標・文字をDPR倍で描画します。
+     * 7. ネイティブ高解像度（Super-Sampling DPR）＆ レスポンシブUIヘルパー
      * ============================================================================
      */
     function getRenderDPR() {
@@ -716,19 +758,10 @@
       };
     }
 
-    // 論理CSSピクセル値を高精細Canvasピクセル値に変換するヘルパー
     function px(val) {
       return Math.round(val * getRenderDPR());
     }
 
-    function pxFont(cssPx) {
-      return `${Math.round(cssPx * getRenderDPR())}px`;
-    }
-
-    /**
-     * 高精細テキスト生成ヘルパー
-     * Canvas全体が高解像度化されているため setResolution() 不要でズレ0＆超高精細！
-     */
     function makeCrispText(scene, x, y, content, cssStyle = {}) {
       const dpr = getRenderDPR();
       const fontSizeCss = typeof cssStyle.fontSizeCss === 'number' ? cssStyle.fontSizeCss : 18;
@@ -743,9 +776,7 @@
         lineSpacing: Math.round(lineSpacingCss * dpr)
       };
 
-      if (cssStyle.backgroundColor) {
-        style.backgroundColor = cssStyle.backgroundColor;
-      }
+      if (cssStyle.backgroundColor) style.backgroundColor = cssStyle.backgroundColor;
       if (cssStyle.paddingCss) {
         style.padding = {
           x: Math.round((cssStyle.paddingCss.x || 0) * dpr),
@@ -762,7 +793,6 @@
       return scene.add.text(x, y, content, style);
     }
 
-    // 指定した最大幅を超える場合に自動でフォントを縮小して枠内に収めるヘルパー
     function fitTextWidth(textObj, maxWidthCanvasPx, minCssPx = 11) {
       const dpr = getRenderDPR();
       let currentPx = parseInt(textObj.style.fontSize, 10) || Math.round(16 * dpr);
@@ -773,10 +803,6 @@
       }
     }
 
-    /**
-     * スマホでは画面100%を使い切り（外枠余白10px）、
-     * デスクトップでは画面水平中央（sw/2）に最大幅600pxのカラムを厳密算出
-     */
     function computeLayoutMetrics(scene) {
       const dpr = getRenderDPR();
       const sw = scene.scale.width;
@@ -785,7 +811,7 @@
       const cssH = sh / dpr;
 
       const isCompactMobile = cssW < 600;
-      const isShortScreen = cssH < 640; // 横長ウィンドウや小さなノートPC対策
+      const isShortScreen = cssH < 640;
 
       const sidePadCss = isCompactMobile ? 10 : 20;
       const maxColCssW = 600;
@@ -800,32 +826,20 @@
       const bottomPad = Math.round((isCompactMobile ? 10 : 14) * dpr);
 
       return {
-        dpr,
-        sw,
-        sh,
-        cssW,
-        cssH,
-        isCompactMobile,
-        isShortScreen,
-        colW,
-        colCssW,
-        colX,
-        centerX,
-        headerH,
-        headerCssH,
-        bottomPad
+        dpr, sw, sh, cssW, cssH,
+        isCompactMobile, isShortScreen,
+        colW, colCssW, colX, centerX,
+        headerH, headerCssH, bottomPad
       };
     }
 
-    // 方眼紙背景と上部黒帯ヘッダー（「マンション管理士○×道場」のみ）を描画
+    // 方眼紙背景と上部黒帯ヘッダー（「マンション管理士○×道場」＋右端サウンド切替）
     function drawCommonFrame(scene, m) {
       const g = scene.add.graphics();
 
-      // クリーム色ベース
       g.fillStyle(THEME.paper, 1);
       g.fillRect(0, 0, m.sw, m.sh);
 
-      // 方眼紙グリッド
       const step = px(22);
       g.lineStyle(Math.max(1, Math.round(m.dpr * 0.7)), THEME.gridLine, 0.75);
       for (let x = (m.centerX % step); x < m.sw; x += step) {
@@ -835,15 +849,14 @@
         g.lineBetween(0, y, m.sw, y);
       }
 
-      // 上部ヘッダー黒帯
       const accentLineH = px(3);
       g.fillStyle(THEME.ink, 1);
       g.fillRect(0, 0, m.sw, m.headerH);
       g.fillStyle(THEME.teal, 1);
       g.fillRect(0, m.headerH - accentLineH, m.sw, accentLineH);
 
-      // タイトル表記（仕様通り「マンション管理士○×道場」のみ・完全水平中央）
-      const titleCssSize = m.isCompactMobile ? 18 : (m.isShortScreen ? 18 : 20);
+      // ヘッダー中央タイトルは仕様通り「マンション管理士○×道場」のみ
+      const titleCssSize = m.isCompactMobile ? 17.5 : (m.isShortScreen ? 18 : 20);
       const headerTitle = makeCrispText(
         scene,
         m.centerX,
@@ -857,10 +870,34 @@
         }
       ).setOrigin(0.5, 0.5);
 
-      return { bgGraphics: g, headerTitle };
+      // 右端に控えめな音ON/OFFボタン（タップでiOSオーディオ解錠テストも兼ねる）
+      const muteBtn = makeCrispText(
+        scene,
+        m.sw - px(10),
+        Math.round((m.headerH - accentLineH) / 2),
+        sfx.muted ? '消音' : '音ON',
+        {
+          fontSizeCss: 11,
+          fontStyle: 'bold',
+          color: sfx.muted ? '#9aa39e' : '#8ce0d8',
+          backgroundColor: '#2f3733',
+          paddingCss: { x: 6, y: 3 }
+        }
+      ).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+
+      muteBtn.on('pointerdown', () => {
+        sfx.muted = !sfx.muted;
+        muteBtn.setText(sfx.muted ? '消音' : '音ON');
+        muteBtn.setColor(sfx.muted ? '#9aa39e' : '#8ce0d8');
+        if (!sfx.muted) {
+          sfx.unlock();
+          sfx.playTap();
+        }
+      });
+
+      return { bgGraphics: g, headerTitle, muteBtn };
     }
 
-    // 和モダン立体ボタン生成ヘルパー（すべての寸法はCanvasピクセル、フォント指定はCSSピクセル基準）
     function createStyledButton(scene, x, y, w, h, options) {
       const {
         label,
@@ -939,6 +976,8 @@
 
       let isDown = false;
       hitZone.on('pointerdown', () => {
+        // pointerdown（指が触れた瞬間）にiOSオーディオ解錠を実行
+        sfx.unlock();
         isDown = true;
         drawState(true);
         container.list.forEach(ch => {
@@ -964,128 +1003,417 @@
 
     /**
      * ============================================================================
-     * 8. ドット絵鉱物プロシージャル生成エンジン（24×24グリッド拡大ピクセルアート）
+     * 8. 本格3Dポリゴン → ピクセルアート（ドット絵）ラスタライズ・鉱物エンジン
+     *    平面の横潰し（scaleX縮小）を一切使わず、本物の3D多面体メッシュを回転行列で回し、
+     *    32×32ピクセルグリッドへ法線ライティング＋スペキュラ反射＋ドット縁取り付きで描画！
      * ============================================================================
      */
-    function generateMineralPixelCanvas(mineral, phaseAngle = 0) {
-      const gridSize = 24;
-      const scale = 8; // 192x192 crisp pixel art
-      const cvs = document.createElement('canvas');
-      cvs.width = gridSize * scale;
-      cvs.height = gridSize * scale;
-      const ctx = cvs.getContext('2d');
-      ctx.imageSmoothingEnabled = false;
+    function hexToRgbObj(hex) {
+      const n = parseInt(hex.replace('#', ''), 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    }
 
-      const c = mineral.colors;
-      const lightShift = Math.sin(phaseAngle) * 3.2;
+    function lerpColorHex(hexA, hexB, t) {
+      const a = hexToRgbObj(hexA);
+      const b = hexToRgbObj(hexB);
+      const cl = (v) => Math.max(0, Math.min(255, Math.round(v)));
+      const r = cl(a.r + (b.r - a.r) * t);
+      const g = cl(a.g + (b.g - a.g) * t);
+      const bl = cl(a.b + (b.b - a.b) * t);
+      return `rgb(${r},${g},${bl})`;
+    }
 
-      const setPx = (gx, gy, hex) => {
-        if (gx < 0 || gx >= gridSize || gy < 0 || gy >= gridSize) return;
-        ctx.fillStyle = hex;
-        ctx.fillRect(gx * scale, gy * scale, scale, scale);
-      };
+    // 各結晶形状の本物の3D多面体メッシュ（頂点とファセット面）を生成
+    function buildCrystal3DMesh(shape) {
+      const verts = [];
+      const faces = []; // 頂点インデックス配列（外向き反時計回り）
 
-      const inShape = (x, y) => {
-        const cx = 11.5;
-        const cy = 11.5;
-        const dx = x - cx;
-        const dy = y - cy;
-
-        switch (mineral.shape) {
-          case 'brilliant': {
-            if (y < 4 || y > 20) return false;
-            if (y <= 9) {
-              const halfW = 4.5 + (y - 4) * 1.15;
-              return Math.abs(dx) <= halfW;
-            } else {
-              const halfW = 10.2 * (1 - (y - 9) / 11.5);
-              return Math.abs(dx) <= halfW;
-            }
-          }
-          case 'hexPrism': {
-            if (y < 2 || y > 21) return false;
-            if (y <= 6) {
-              return Math.abs(dx) <= (y - 1.5) * 1.45;
-            } else if (y >= 17) {
-              return Math.abs(dx) <= (21.5 - y) * 1.45;
-            }
-            return Math.abs(dx) <= 6.5;
-          }
-          case 'octahedron': {
-            return (Math.abs(dx) * 1.18 + Math.abs(dy) * 0.95) <= 9.6;
-          }
-          case 'cluster': {
-            const c1 = (y >= 3 && y <= 19) && Math.abs(dx) <= (y < 7 ? (y - 2) * 0.95 : 4.2);
-            const c2 = (y >= 7 && y <= 20) && Math.abs(dx + 4.8 + (y - 14) * 0.22) <= (y < 10 ? (y - 6) * 0.85 : 3.1);
-            const c3 = (y >= 6 && y <= 20) && Math.abs(dx - 4.8 - (y - 14) * 0.22) <= (y < 9 ? (y - 5) * 0.85 : 3.2);
-            const base = (y >= 17 && y <= 20 && Math.abs(dx) <= 8.2);
-            return c1 || c2 || c3 || base;
-          }
-          case 'cabochon': {
-            return ((dx * dx) / 72 + (dy * dy) / 92) <= 1.0;
-          }
-          case 'banded':
-          default: {
-            return (Math.abs(dx) * 0.92 + Math.abs(dy) * 0.96 + Math.sin(x * 0.7 + y * 0.5) * 1.1) <= 9.4;
-          }
+      const addRing = (radiusX, radiusZ, y, count, phase = 0) => {
+        const startIdx = verts.length;
+        for (let i = 0; i < count; i++) {
+          const ang = phase + (Math.PI * 2 * i) / count;
+          verts.push({
+            x: Math.cos(ang) * radiusX,
+            y,
+            z: Math.sin(ang) * radiusZ
+          });
         }
+        return startIdx;
       };
 
-      const mask = Array.from({ length: gridSize }, (_, y) =>
-        Array.from({ length: gridSize }, (_, x) => inShape(x, y))
-      );
+      if (shape === 'brilliant') {
+        // 8角ブリリアントカット（上部テーブル＋クラウン8面＋ガードル＋下部パビリオン8面）
+        const N = 8;
+        const topCenter = verts.push({ x: 0, y: -0.62, z: 0 }) - 1;
+        const tableRing = addRing(0.48, 0.48, -0.62, N, Math.PI / N);
+        const girdleRing = addRing(0.94, 0.94, -0.18, N, 0);
+        const culet = verts.push({ x: 0, y: 0.88, z: 0 }) - 1;
 
-      for (let y = 0; y < gridSize; y++) {
-        for (let x = 0; x < gridSize; x++) {
-          if (!mask[y][x]) continue;
+        for (let i = 0; i < N; i++) {
+          const next = (i + 1) % N;
+          // テーブル上面
+          faces.push({ idx: [topCenter, tableRing + next, tableRing + i], tag: 'table' });
+          // クラウン斜面（三角形分割でキラキラ感を倍増）
+          faces.push({ idx: [tableRing + i, tableRing + next, girdleRing + next], tag: 'crown' });
+          faces.push({ idx: [tableRing + i, girdleRing + next, girdleRing + i], tag: 'crown2' });
+          // パビリオン下部面
+          faces.push({ idx: [girdleRing + i, girdleRing + next, culet], tag: 'pavilion' });
+        }
+      } else if (shape === 'hexPrism') {
+        // 六角柱ポイント結晶（エメラルド・タンザナイト・アクアマリン等）
+        const N = 6;
+        const topApex = verts.push({ x: 0, y: -0.95, z: 0 }) - 1;
+        const topRing = addRing(0.58, 0.54, -0.48, N, 0);
+        const botRing = addRing(0.58, 0.54, 0.48, N, 0);
+        const botApex = verts.push({ x: 0, y: 0.92, z: 0 }) - 1;
 
-          const isEdge =
-            x === 0 || x === gridSize - 1 || y === 0 || y === gridSize - 1 ||
-            !mask[y - 1][x] || !mask[y + 1][x] || !mask[y][x - 1] || !mask[y][x + 1];
+        for (let i = 0; i < N; i++) {
+          const next = (i + 1) % N;
+          faces.push({ idx: [topApex, topRing + next, topRing + i], tag: 'capTop' });
+          faces.push({ idx: [topRing + i, topRing + next, botRing + next, botRing + i], tag: 'pillar' });
+          faces.push({ idx: [botRing + i, botRing + next, botApex], tag: 'capBot' });
+        }
+      } else if (shape === 'octahedron') {
+        // 正八面体＋面取り結晶（アレキサンドライト・スピネル・フローライト・パイライト等）
+        const N = 4;
+        const topApex = verts.push({ x: 0, y: -0.94, z: 0 }) - 1;
+        const midTop = addRing(0.86, 0.86, -0.07, N, Math.PI / 4);
+        const midBot = addRing(0.86, 0.86, 0.07, N, Math.PI / 4);
+        const botApex = verts.push({ x: 0, y: 0.94, z: 0 }) - 1;
 
-          if (isEdge) {
-            setPx(x, y, c[4]);
-            continue;
+        for (let i = 0; i < N; i++) {
+          const next = (i + 1) % N;
+          faces.push({ idx: [topApex, midTop + next, midTop + i], tag: 'octTop' });
+          faces.push({ idx: [midTop + i, midTop + next, midBot + next, midBot + i], tag: 'girdle' });
+          faces.push({ idx: [midBot + i, midBot + next, botApex], tag: 'octBot' });
+        }
+      } else if (shape === 'cluster') {
+        // 立体3本ポイント群晶（水晶・アメジスト・パライバトルマリン）：角度の異なる3本の六角柱を3D空間に配置
+        const pillars = [
+          { ox: 0.0, oy: -0.05, oz: 0.05, rx: 0.04, rz: 0.0, scale: 0.92, r: 0.36 },
+          { ox: -0.38, oy: 0.14, oz: -0.14, rx: -0.12, rz: -0.34, scale: 0.72, r: 0.30 },
+          { ox: 0.38, oy: 0.16, oz: 0.12, rx: 0.14, rz: 0.32, scale: 0.68, r: 0.29 }
+        ];
+        pillars.forEach((p, pIdx) => {
+          const N = 6;
+          const baseV = verts.length;
+          const localPts = [{ x: 0, y: -0.95 * p.scale, z: 0 }];
+          for (let i = 0; i < N; i++) {
+            const a = (Math.PI * 2 * i) / N;
+            localPts.push({ x: Math.cos(a) * p.r, y: -0.42 * p.scale, z: Math.sin(a) * p.r });
           }
-
-          const dx = x - (10.5 + lightShift);
-          const dy = y - 9.5;
-
-          let colorIdx = 2;
-          if (mineral.shape === 'banded') {
-            const wave = Math.floor((x * 0.65 + y * 0.85 + Math.sin(x * 0.6) * 1.6)) % 4;
-            colorIdx = Math.max(0, Math.min(3, wave));
-          } else if (mineral.id === 'opal') {
-            const patch = (x * 7 + y * 13 + Math.floor(lightShift * 2)) % 9;
-            colorIdx = patch === 0 ? 0 : (patch < 4 ? 1 : (patch < 7 ? 2 : 3));
-          } else if (mineral.id === 'lapis' && ((x * 11 + y * 17) % 16 === 0)) {
-            colorIdx = 0;
-          } else {
-            const facetVal = dx * 0.85 + dy * 0.75;
-            if (facetVal < -4.2) colorIdx = 0;
-            else if (facetVal < -0.6) colorIdx = 1;
-            else if (facetVal < 3.8) colorIdx = 2;
-            else colorIdx = 3;
-
-            if (mineral.shape === 'brilliant' && y === 9 && x % 2 === 0) colorIdx = 0;
-            if (mineral.shape === 'octahedron' && (x === 11 || y === 11)) colorIdx = Math.max(0, colorIdx - 1);
+          for (let i = 0; i < N; i++) {
+            const a = (Math.PI * 2 * i) / N;
+            localPts.push({ x: Math.cos(a) * p.r * 1.05, y: 0.78 * p.scale, z: Math.sin(a) * p.r * 1.05 });
           }
+          localPts.push({ x: 0, y: 0.85 * p.scale, z: 0 });
 
-          setPx(x, y, c[colorIdx]);
+          // 傾き変換＋オフセット
+          const cz = Math.cos(p.rz), sz = Math.sin(p.rz);
+          const cx = Math.cos(p.rx), sx = Math.sin(p.rx);
+          localPts.forEach(pt => {
+            const x1 = pt.x * cz - pt.y * sz;
+            const y1 = pt.x * sz + pt.y * cz;
+            const y2 = y1 * cx - pt.z * sx;
+            const z2 = y1 * sx + pt.z * cx;
+            verts.push({ x: x1 + p.ox, y: y2 + p.oy, z: z2 + p.oz });
+          });
+
+          const topA = baseV;
+          const tRing = baseV + 1;
+          const bRing = baseV + 1 + N;
+          const botA = baseV + 1 + N * 2;
+          for (let i = 0; i < N; i++) {
+            const next = (i + 1) % N;
+            faces.push({ idx: [topA, tRing + next, tRing + i], tag: `cl_${pIdx}` });
+            faces.push({ idx: [tRing + i, tRing + next, bRing + next, bRing + i], tag: `cl_${pIdx}` });
+            faces.push({ idx: [bRing + i, bRing + next, botA], tag: 'capBot' });
+          }
+        });
+      } else if (shape === 'cabochon') {
+        // ぷっくり厚みのあるドーム型多面オーバル（オパール・ラピスラズリ・ムーンストーン等）
+        const N = 10;
+        const topPole = verts.push({ x: 0, y: -0.84, z: 0.16 }) - 1;
+        const r1 = addRing(0.46, 0.36, -0.60, N, 0);
+        const r2 = addRing(0.76, 0.56, -0.15, N, Math.PI / N);
+        const r3 = addRing(0.78, 0.56, 0.32, N, 0);
+        const r4 = addRing(0.50, 0.36, 0.72, N, Math.PI / N);
+        const botPole = verts.push({ x: 0, y: 0.86, z: 0 }) - 1;
+
+        const rings = [r1, r2, r3, r4];
+        for (let i = 0; i < N; i++) {
+          const next = (i + 1) % N;
+          faces.push({ idx: [topPole, r1 + next, r1 + i], tag: 'dome' });
+          for (let k = 0; k < rings.length - 1; k++) {
+            const curR = rings[k];
+            const nxtR = rings[k + 1];
+            faces.push({ idx: [curR + i, curR + next, nxtR + next, nxtR + i], tag: 'dome' });
+          }
+          faces.push({ idx: [r4 + i, r4 + next, botPole], tag: 'dome' });
+        }
+      } else {
+        // banded: ゴツゴツした非対称の天然劈開原石ブロック（マラカイト・オブシディアン）
+        const N = 7;
+        const topPole = verts.push({ x: 0.08, y: -0.86, z: -0.05 }) - 1;
+        const rTop = [];
+        const rBot = [];
+        for (let i = 0; i < N; i++) {
+          const a = (Math.PI * 2 * i) / N;
+          const rad1 = 0.62 + (i % 2 === 0 ? 0.14 : -0.08);
+          const rad2 = 0.72 + (i % 3 === 0 ? 0.12 : -0.09);
+          rTop.push(verts.push({ x: Math.cos(a) * rad1, y: -0.32 + (i % 2) * 0.1, z: Math.sin(a) * rad1 }) - 1);
+          rBot.push(verts.push({ x: Math.cos(a + 0.25) * rad2, y: 0.42 - (i % 2) * 0.08, z: Math.sin(a + 0.25) * rad2 }) - 1);
+        }
+        const botPole = verts.push({ x: -0.06, y: 0.88, z: 0.05 }) - 1;
+
+        for (let i = 0; i < N; i++) {
+          const next = (i + 1) % N;
+          faces.push({ idx: [topPole, rTop[next], rTop[i]], tag: 'rock' });
+          faces.push({ idx: [rTop[i], rTop[next], rBot[next], rBot[i]], tag: 'rock' });
+          faces.push({ idx: [rBot[i], rBot[next], botPole], tag: 'rock' });
         }
       }
 
-      const hx = Math.round(9 + lightShift * 0.45);
-      setPx(hx, 7, '#ffffff');
-      setPx(hx - 1, 7, '#ffffff');
-      setPx(hx, 8, '#ffffff');
+      return { verts, faces };
+    }
+
+    // 2Dピクセルグリッド上のポリゴン内部判定（重心・外積法）
+    function pointInPolygon2D(px, py, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i].x, yi = poly[i].y;
+        const xj = poly[j].x, yj = poly[j].y;
+        const intersect = ((yi > py) !== (yj > py)) &&
+          (px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-7) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    // 点と線分の距離（ファセットの稜線・エッジハイライト描画用）
+    function distToSegment2D(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    /**
+     * 指定したY軸回転角度で3D結晶メッシュを回転・投影し、
+     * 32×32ピクセルアート（192×192 Canvas）として1フレームを描画する関数
+     */
+    function render3DMineralFrame(mineral, mesh, angleY) {
+      const grid = 32;
+      const scale = 6; // 32 * 6 = 192x192 crisp pixel canvas
+      const cvs = document.createElement('canvas');
+      cvs.width = grid * scale;
+      cvs.height = grid * scale;
+      const ctx = cvs.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      // 見下ろしチルト角（斜め上約19度から見下ろすことで上部クラウンの立体感が際立つ！）+ わずかな歳差揺らぎ
+      const tiltX = 0.34 + Math.sin(angleY * 2) * 0.04;
+      const cosY = Math.cos(angleY), sinY = Math.sin(angleY);
+      const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
+
+      // 3D頂点変換＆透視投影
+      const camDist = 3.4;
+      const projScale = 12.8;
+      const center = (grid - 1) / 2;
+
+      const transformed = mesh.verts.map(v => {
+        // Y軸回転
+        const x1 = v.x * cosY + v.z * sinY;
+        const z1 = -v.x * sinY + v.z * cosY;
+        // X軸チルト（手前に傾けて上面を見せる）
+        const y2 = v.y * cosX - z1 * sinX;
+        const z2 = v.y * sinX + z1 * cosX;
+
+        const persp = camDist / (camDist - z2);
+        return {
+          x: x1, y: y2, z: z2,
+          sx: center + x1 * projScale * persp,
+          sy: center + y2 * projScale * persp
+        };
+      });
+
+      // 光源ベクトル（左上・手前から照射）
+      const lightDir = (() => {
+        const lx = -0.48, ly = -0.56, lz = 0.68;
+        const len = Math.hypot(lx, ly, lz);
+        return { x: lx / len, y: ly / len, z: lz / len };
+      })();
+
+      // ハーフベクトル（カメラ[0,0,1]との中間＝スペキュラ強反射判定用）
+      const halfVec = (() => {
+        const hx = lightDir.x, hy = lightDir.y, hz = lightDir.z + 1.0;
+        const len = Math.hypot(hx, hy, hz);
+        return { x: hx / len, y: hy / len, z: hz / len };
+      })();
+
+      const palette = mineral.colors; // [0:highlight, 1:bright, 2:mid, 3:deep, 4:outline]
+
+      // 表を向いている面（または半透明結晶の奥の透過面）を抽出し、Zソート（ペインターズ法）
+      const drawableFaces = [];
+      mesh.faces.forEach((f, fIndex) => {
+        const p0 = transformed[f.idx[0]];
+        const p1 = transformed[f.idx[1]];
+        const p2 = transformed[f.idx[2]];
+
+        const ux = p1.x - p0.x, uy = p1.y - p0.y, uz = p1.z - p0.z;
+        const vx = p2.x - p0.x, vy = p2.y - p0.y, vz = p2.z - p0.z;
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const nLen = Math.hypot(nx, ny, nz) || 1;
+        nx /= nLen; ny /= nLen; nz /= nLen;
+
+        // 表面判定（カメラ側 nz > -0.05 を描画）
+        if (nz <= -0.04) return;
+
+        const avgZ = f.idx.reduce((s, id) => s + transformed[id].z, 0) / f.idx.length;
+        const poly2D = f.idx.map(id => ({ x: transformed[id].sx, y: transformed[id].sy }));
+
+        // 拡散光 + 鏡面スペキュラ反射（回転中にある角度でキラッと白く光る！）
+        const ndotl = Math.max(0, nx * lightDir.x + ny * lightDir.y + nz * lightDir.z);
+        const ndoth = Math.max(0, nx * halfVec.x + ny * halfVec.y + nz * halfVec.z);
+        const spec = Math.pow(ndoth, 14);
+
+        // アレキサンドライト特有の角度変色（カラーシフト）演出！
+        let faceColor;
+        if (mineral.id === 'alexandrite') {
+          const shiftWave = 0.5 + 0.5 * Math.sin(angleY * 2 + nx * 1.6);
+          const baseHex = shiftWave > 0.5 ? palette[1] : palette[3]; // エメラルドグリーン ⇔ レッドパープル
+          if (spec > 0.62) faceColor = '#ffffff';
+          else if (ndotl > 0.72) faceColor = lerpColorHex(baseHex, '#ffffff', 0.55);
+          else if (ndotl > 0.38) faceColor = baseHex;
+          else faceColor = lerpColorHex(baseHex, palette[4], 0.45);
+        } else {
+          if (spec > 0.64) {
+            faceColor = '#ffffff'; // ファセットフラッシュ！
+          } else if (ndotl > 0.78 || spec > 0.35) {
+            faceColor = palette[0];
+          } else if (ndotl > 0.52) {
+            faceColor = palette[1];
+          } else if (ndotl > 0.26) {
+            faceColor = palette[2];
+          } else {
+            faceColor = palette[3];
+          }
+        }
+
+        drawableFaces.push({
+          fIndex,
+          avgZ,
+          poly2D,
+          faceColor,
+          spec,
+          ndotl,
+          nx, ny
+        });
+      });
+
+      // 奥から手前へソート
+      drawableFaces.sort((a, b) => a.avgZ - b.avgZ);
+
+      // ピクセルバッファ作成
+      const pixelColor = Array.from({ length: grid }, () => Array(grid).fill(null));
+      const pixelFaceId = Array.from({ length: grid }, () => Array(grid).fill(-1));
+
+      drawableFaces.forEach(df => {
+        // バウンディングボックス計算で高速ラスタライズ
+        let minX = grid - 1, maxX = 0, minY = grid - 1, maxY = 0;
+        df.poly2D.forEach(p => {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        });
+        const x0 = Math.max(1, Math.floor(minX));
+        const x1 = Math.min(grid - 2, Math.ceil(maxX));
+        const y0 = Math.max(1, Math.floor(minY));
+        const y1 = Math.min(grid - 2, Math.ceil(maxY));
+
+        for (let py = y0; py <= y1; py++) {
+          for (let px = x0; px <= x1; px++) {
+            if (!pointInPolygon2D(px + 0.5, py + 0.5, df.poly2D)) continue;
+
+            let col = df.faceColor;
+
+            // 特殊鉱物テクスチャディテール（回転に追従する模様）
+            if (mineral.shape === 'banded') {
+              // マラカイト・黒曜石の立体縞模様
+              const stripe = Math.floor((px * 0.55 + py * 0.7 + df.nx * 4.5 + 20)) % 4;
+              col = palette[Math.min(3, Math.max(0, stripe))];
+            } else if (mineral.id === 'opal') {
+              // オパールの回転遊色プレイオブカラー
+              const op = Math.floor(px * 0.9 + py * 1.1 + Math.sin(angleY * 2 + px * 0.4) * 3) % 5;
+              col = op === 0 ? '#ffffff' : palette[Math.min(3, op)];
+            } else if (mineral.id === 'lapis') {
+              // ラピスラズリの金色パイライト粒子
+              const hash = ((px * 13 + py * 29 + Math.round(angleY * 3)) % 19);
+              if (hash === 0) col = palette[0];
+            } else {
+              // 結晶ファセットの稜線（エッジ）に淡いハイライトを入れて多面体カットをくっきり見せる
+              let minEdgeDist = 99;
+              for (let k = 0; k < df.poly2D.length; k++) {
+                const a = df.poly2D[k];
+                const b = df.poly2D[(k + 1) % df.poly2D.length];
+                const d = distToSegment2D(px + 0.5, py + 0.5, a.x, a.y, b.x, b.y);
+                if (d < minEdgeDist) minEdgeDist = d;
+              }
+              if (minEdgeDist < 0.52 && df.ndotl > 0.32) {
+                col = lerpColorHex(col, '#ffffff', 0.42);
+              } else if ((px + py) % 2 === 0 && df.ndotl > 0.4 && df.ndotl < 0.72) {
+                // レトロ携帯ゲーム機らしい繊細なピクセルディザリング陰影
+                col = lerpColorHex(col, palette[0], 0.14);
+              }
+            }
+
+            pixelColor[py][px] = col;
+            pixelFaceId[py][px] = df.fIndex;
+          }
+        }
+      });
+
+      // 外周1ドットの引き締まった濃色アウトライン生成（ドット絵としての完成度を高める）
+      const finalGrid = Array.from({ length: grid }, (_, y) =>
+        Array.from({ length: grid }, (_, x) => pixelColor[y][x])
+      );
+
+      for (let y = 1; y < grid - 1; y++) {
+        for (let x = 1; x < grid - 1; x++) {
+          if (pixelColor[y][x] !== null) continue;
+          if (
+            pixelColor[y - 1][x] !== null ||
+            pixelColor[y + 1][x] !== null ||
+            pixelColor[y][x - 1] !== null ||
+            pixelColor[y][x + 1] !== null
+          ) {
+            finalGrid[y][x] = palette[4];
+          }
+        }
+      }
+
+      // Canvasへ拡大ドット描画
+      for (let y = 0; y < grid; y++) {
+        for (let x = 0; x < grid; x++) {
+          const hex = finalGrid[y][x];
+          if (!hex) continue;
+          ctx.fillStyle = hex;
+          ctx.fillRect(x * scale, y * scale, scale, scale);
+        }
+      }
 
       return cvs;
     }
 
     /**
      * ============================================================================
-     * 9. スコア計算 ＆ 25種鉱物抽選・問題シャッフル抽出ロジック
+     * 9. スコア計算 ＆ 鉱物抽選・問題シャッフル抽出ロジック
      * ============================================================================
      */
     function drawMineralByScore(totalScore) {
@@ -1177,7 +1505,6 @@
         const footerH = px(26);
         const availH = m.sh - topAreaY - m.bottomPad - footerH;
 
-        // 道場案内カード（画面縦幅に応じて美しく収まるよう比率計算）
         const heroH = Math.min(px(124), Math.max(px(78), Math.floor(availH * 0.22)));
         const heroCenterY = topAreaY + Math.floor(heroH / 2);
 
@@ -1215,7 +1542,6 @@
         }).setOrigin(0.5, 0.5);
         fitTextWidth(t3, heroInnerMaxW, 10);
 
-        // ボタン群の縦幅配分（どんな画面高さでも重ならず収まる計算）
         const afterHeroGap = px(m.isShortScreen ? 8 : 14);
         const buttonsTop = topAreaY + heroH + afterHeroGap;
         const buttonsAvailH = Math.max(px(210), m.sh - buttonsTop - m.bottomPad - footerH);
@@ -1230,7 +1556,6 @@
         const sections = AppState.quizData.sections || [];
         const totalAllCount = sections.reduce((sum, s) => sum + (Array.isArray(s.questions) ? s.questions.length : 0), 0);
 
-        // 1. 総合演習ボタン
         let curY = buttonsTop + Math.floor(allBtnH / 2);
         createStyledButton(this, m.centerX, curY, m.colW, allBtnH, {
           label: '総合演習（全単元ランダム）',
@@ -1251,7 +1576,6 @@
 
         curY += Math.floor(sectionLabelSpace / 2) + px(2);
 
-        // 2. 単元別4セクションボタン
         const defaultFour = [
           { id: 'law', name: '区分所有法・標準管理規約' },
           { id: 'practice', name: '管理実務・適正化法' },
@@ -1276,7 +1600,6 @@
           curY += secBtnH + btnGap;
         });
 
-        // 下部フッター（左右で絶対に重ならないよう幅制限付き配置）
         const statusY = m.sh - m.bottomPad - Math.floor(footerH / 2);
         const loadJsonTxt = makeCrispText(this, m.colX + m.colW, statusY, '[JSON読込]', {
           fontSizeCss: 11.5,
@@ -1291,6 +1614,7 @@
         fitTextWidth(statusTxt, m.colW - loadJsonTxt.width - px(12), 9.5);
 
         loadJsonTxt.on('pointerdown', () => {
+          sfx.unlock();
           const fileInput = document.getElementById('json-file-input');
           fileInput.onchange = (ev) => {
             const file = ev.target.files && ev.target.files[0];
@@ -1384,7 +1708,6 @@
         const statusRowH = px(m.isCompactMobile ? 26 : 30);
         const timerBarH = px(m.isCompactMobile ? 18 : 20);
 
-        // ステータスバー
         this.qCounterText = makeCrispText(this, m.colX, padTop + Math.floor(statusRowH / 2), '', {
           fontSizeCss: m.isCompactMobile ? 15.5 : 17,
           fontStyle: 'bold',
@@ -1404,7 +1727,6 @@
           color: THEME.tealHex
         }).setOrigin(1, 0.5);
 
-        // タイマーゲージ
         const timerTop = padTop + statusRowH + px(5);
         const secLabelW = px(64);
         this.timerTrackX = m.colX;
@@ -1419,7 +1741,6 @@
           color: THEME.inkHex
         }).setOrigin(1, 0.5).setDepth(11);
 
-        // 下部特大○×ボタン領域（スマホ親指で押しやすく、横長デスクトップでも大きすぎない最適比率）
         const btnAreaCssH = m.isCompactMobile
           ? Math.min(134, Math.max(102, Math.floor(m.cssH * 0.175)))
           : (m.isShortScreen ? 92 : 116);
@@ -1428,14 +1749,12 @@
         const btnGap = px(m.isCompactMobile ? 10 : 14);
         const singleBtnW = Math.floor((m.colW - btnGap) / 2);
 
-        // 問題カード領域（間の空間を100%フル活用）
         const cardTop = timerTop + timerBarH + px(m.isCompactMobile ? 9 : 12);
         const cardBottom = m.sh - m.bottomPad - btnAreaH - px(m.isCompactMobile ? 9 : 12);
         const cardH = Math.max(px(140), cardBottom - cardTop);
 
         this.cardRect = { x: m.colX, y: cardTop, w: m.colW, h: cardH };
 
-        // 問題カードコンテナ
         this.cardContainer = this.add.container(m.centerX, cardTop + Math.floor(cardH / 2));
         const cg = this.add.graphics();
         cg.fillStyle(0x1f2421, 0.10);
@@ -1477,7 +1796,6 @@
 
         this.cardContainer.add([cg, this.sectionBadgeText, this.qIdBadgeText, this.questionBodyText]);
 
-        // 特大 ○ / × ボタン
         const leftBtnX = m.colX + Math.floor(singleBtnW / 2);
         const rightBtnX = m.colX + singleBtnW + btnGap + Math.floor(singleBtnW / 2);
 
@@ -1520,7 +1838,6 @@
         this.sectionBadgeText.setText(`分野：${qObj.sectionName || '総合'}`);
         this.qIdBadgeText.setText(`ID: ${qObj.id || '-'}`);
 
-        // 21〜22px相当の大きな読みやすい文字から開始し、カード高さを超える長文のみ自動調整
         const candidateCssSizes = this.m.isCompactMobile
           ? [20.5, 19, 17.5, 16, 14.5]
           : [21.5, 20, 18.5, 17, 15.5, 14];
@@ -1933,7 +2250,9 @@
 
     /**
      * ============================================================================
-     * 12. Scene 3: 結果画面 ＆ ドット絵鉱物鑑定ショーケース（ResultScene）
+     * 12. Scene 3: 結果画面 ＆ 本格3Dドット絵鉱物ショーケース（ResultScene）
+     *     ・24フレームの真の3D多面体ピクセルアート回転（scaleXによる平面潰し廃止！）
+     *     ・浮遊モーション連動の台座ドロップシャドウ＋立体軌道キラキラ粒子
      * ============================================================================
      */
     class ResultScene extends Phaser.Scene {
@@ -1951,7 +2270,8 @@
         };
 
         this.rotAngle = 0;
-        this.prepareMineralFrames(this.info.mineral);
+        this.floatTime = 0;
+        this.prepare3DMineralFrames(this.info.mineral);
 
         sfx.playFanfare(this.info.mineral.rarity);
         this.buildResultUI();
@@ -1962,16 +2282,19 @@
         });
       }
 
-      prepareMineralFrames(mineral) {
+      // 360度を28分割した滑らかな真の3D回転ドット絵フレームを事前生成（約15msで高速完了）
+      prepare3DMineralFrames(mineral) {
         this.frameKeys = [];
-        const steps = 12;
-        for (let i = 0; i < steps; i++) {
-          const key = `mineral_${mineral.id}_f${i}`;
+        const totalFrames = 28;
+        const mesh = buildCrystal3DMesh(mineral.shape);
+
+        for (let i = 0; i < totalFrames; i++) {
+          const key = `mineral3d_${mineral.id}_f${i}`;
           if (this.textures.exists(key)) {
             this.textures.remove(key);
           }
-          const phase = (Math.PI * 2 * i) / steps;
-          const cvs = generateMineralPixelCanvas(mineral, phase);
+          const angle = (Math.PI * 2 * i) / totalFrames;
+          const cvs = render3DMineralFrame(mineral, mesh, angle);
           this.textures.addCanvas(key, cvs);
           this.frameKeys.push(key);
         }
@@ -2000,7 +2323,7 @@
 
         const scoreBoxH = px(m.isShortScreen ? 66 : 80);
         const showcaseTop = topY + scoreBoxH + px(8);
-        const showcaseH = Math.max(px(185), totalAvailH - scoreBoxH - btnSectionH - px(16));
+        const showcaseH = Math.max(px(190), totalAvailH - scoreBoxH - btnSectionH - px(16));
 
         // 1. スコアサマリーカード
         const sg = this.add.graphics();
@@ -2033,9 +2356,9 @@
           color: THEME.mutedHex
         }).setOrigin(1, 0.5);
 
-        // 2. 鉱物鑑定ショーケースカード
+        // 2. 鉱物鑑定ショーケース（濃紺ビロード標本箱風）
         const cg = this.add.graphics();
-        cg.fillStyle(0x191f1d, 1);
+        cg.fillStyle(0x161c1b, 1);
         cg.fillRoundedRect(m.colX, showcaseTop, m.colW, showcaseH, px(8));
         cg.lineStyle(px(2.5), rStyle.border, 1);
         cg.strokeRoundedRect(m.colX, showcaseTop, m.colW, showcaseH, px(8));
@@ -2059,32 +2382,76 @@
           color: '#b8c2be'
         }).setOrigin(1, 0.5);
 
-        // 鉱物ドット絵ステージ位置とサイズ計算（192pxテクスチャ基準）
+        // 3D鉱物ステージ座標とスケール
         const textReserveBottom = px(68);
-        const topHeaderReserve = px(40);
-        const stageAvailH = Math.max(px(64), showcaseH - topHeaderReserve - textReserveBottom);
-        const gemCenterY = showcaseTop + topHeaderReserve + Math.floor(stageAvailH / 2);
-        const targetGemCanvasPx = Math.min(px(136), Math.floor(stageAvailH * 0.92));
+        const topHeaderReserve = px(38);
+        const stageAvailH = Math.max(px(72), showcaseH - topHeaderReserve - textReserveBottom);
+        this.gemBaseY = showcaseTop + topHeaderReserve + Math.floor(stageAvailH * 0.48);
+        const targetGemCanvasPx = Math.min(px(148), Math.floor(stageAvailH * 0.96));
         this.baseGemScale = targetGemCanvasPx / 192;
+        this.gemRadiusPx = Math.floor(targetGemCanvasPx * 0.52);
 
-        this.haloCircle = this.add.circle(m.centerX, gemCenterY, Math.floor(targetGemCanvasPx * 0.52), rStyle.border, 0.14);
-        this.tweens.add({
-          targets: this.haloCircle,
-          scale: { from: 0.92, to: 1.12 },
-          alpha: { from: 0.10, to: 0.23 },
-          yoyo: true,
-          repeat: -1,
-          duration: 1400,
-          ease: 'Sine.easeInOut'
-        });
+        // 台座の楕円ドロップシャドウ（浮遊に合わせて濃さと大きさが連動変化して立体感倍増！）
+        this.pedestalGlow = this.add.ellipse(
+          m.centerX,
+          this.gemBaseY + Math.floor(targetGemCanvasPx * 0.44),
+          Math.floor(targetGemCanvasPx * 0.85),
+          Math.floor(targetGemCanvasPx * 0.20),
+          rStyle.border,
+          0.14
+        );
+        this.dropShadow = this.add.ellipse(
+          m.centerX,
+          this.gemBaseY + Math.floor(targetGemCanvasPx * 0.44),
+          Math.floor(targetGemCanvasPx * 0.56),
+          Math.floor(targetGemCanvasPx * 0.13),
+          0x050707,
+          0.65
+        );
 
-        this.mineralSprite = this.add.image(m.centerX, gemCenterY, this.frameKeys[0]);
+        // 背面でゆっくり回る幾何学後光リング
+        this.haloCircle = this.add.circle(m.centerX, this.gemBaseY, this.gemRadiusPx, rStyle.border, 0.11);
+        this.haloRing = this.add.Graphics ? this.add.graphics({ x: m.centerX, y: this.gemBaseY }) : null;
+        if (this.haloRing) {
+          this.haloRing.lineStyle(Math.max(1, Math.round(m.dpr)), rStyle.border, 0.25);
+          this.haloRing.strokeCircle(0, 0, Math.floor(this.gemRadiusPx * 1.12));
+          for (let i = 0; i < 8; i++) {
+            const a = (Math.PI * 2 * i) / 8;
+            const rIn = this.gemRadiusPx * 0.96;
+            const rOut = this.gemRadiusPx * 1.18;
+            this.haloRing.lineBetween(Math.cos(a) * rIn, Math.sin(a) * rIn, Math.cos(a) * rOut, Math.sin(a) * rOut);
+          }
+        }
+
+        // 奥側を通る軌道キラキラレイヤー
+        this.backSparkleLayer = this.add.container(m.centerX, this.gemBaseY);
+
+        // 本格3D回転ドット絵鉱物スプライト（scaleXを潰さず常に等倍スケールで立体回転！）
+        this.mineralSprite = this.add.image(m.centerX, this.gemBaseY, this.frameKeys[0]);
         this.mineralSprite.setScale(this.baseGemScale);
 
-        this.sparkles = [];
-        for (let i = 0; i < 14; i++) {
-          const sp = this.createSparkleStar(m.centerX, gemCenterY, Math.floor(targetGemCanvasPx * 0.72));
-          this.sparkles.push(sp);
+        // 手前側を通る軌道キラキラ＆フラッシュレイヤー
+        this.frontSparkleLayer = this.add.container(m.centerX, this.gemBaseY);
+
+        // 3D公転する光粒（奥と手前を行き来して奥行きを作る！）
+        this.orbitParticles = [];
+        for (let i = 0; i < 10; i++) {
+          const star = this.buildPixelStarGraphic(i % 3 === 0 ? 1.15 : 0.8);
+          this.frontSparkleLayer.add(star);
+          this.orbitParticles.push({
+            gfx: star,
+            angle: (Math.PI * 2 * i) / 10,
+            speed: 0.9 + (i % 3) * 0.35,
+            radiusX: this.gemRadiusPx * (0.78 + (i % 4) * 0.14),
+            radiusZ: this.gemRadiusPx * 0.55,
+            yOffset: (i - 4.5) * px(5.5),
+            twinklePhase: Math.random() * Math.PI * 2
+          });
+        }
+
+        // 周囲にランダムで瞬く十字キラキラ
+        for (let i = 0; i < 8; i++) {
+          this.createPopSparkle(m.centerX, this.gemBaseY, Math.floor(targetGemCanvasPx * 0.68));
         }
 
         const nameY = showcaseTop + showcaseH - px(48);
@@ -2145,35 +2512,39 @@
         });
       }
 
-      createSparkleStar(cx, cy, radius) {
+      buildPixelStarGraphic(scaleMul = 1) {
         const g = this.add.graphics();
+        const s = Math.max(1, Math.round(px(1.6) * scaleMul));
         g.fillStyle(0xffffff, 1);
-        g.fillRect(-px(5), -px(1), px(10), px(2));
-        g.fillRect(-px(1), -px(5), px(2), px(10));
-        g.fillStyle(0xfff2a6, 1);
-        g.fillRect(-px(2), -px(2), px(4), px(4));
+        g.fillRect(-s * 3, -s * 0.5, s * 6, s);
+        g.fillRect(-s * 0.5, -s * 3, s, s * 6);
+        g.fillStyle(0xfff1a8, 1);
+        g.fillRect(-s, -s, s * 2, s * 2);
+        return g;
+      }
 
+      createPopSparkle(cx, cy, radius) {
+        const g = this.buildPixelStarGraphic(1.0);
         const resetSparkle = () => {
           const ang = Math.random() * Math.PI * 2;
-          const r = radius * (0.35 + Math.random() * 0.72);
+          const r = radius * (0.38 + Math.random() * 0.65);
           g.x = cx + Math.cos(ang) * r;
-          g.y = cy + Math.sin(ang) * r * 0.85;
+          g.y = cy + Math.sin(ang) * r * 0.82;
           g.setScale(0.1).setAlpha(0);
 
           this.tweens.add({
             targets: g,
-            scale: { from: 0.2, to: 0.85 + Math.random() * 0.55 },
+            scale: { from: 0.2, to: 0.9 + Math.random() * 0.5 },
             alpha: { from: 0, to: 0.95 },
-            y: g.y - px(10),
-            duration: 420 + Math.random() * 380,
+            y: g.y - px(8),
+            duration: 440 + Math.random() * 380,
             yoyo: true,
-            delay: Math.random() * 900,
+            delay: Math.random() * 950,
             onComplete: () => {
               if (g.scene) resetSparkle();
             }
           });
         };
-
         resetSparkle();
         return g;
       }
@@ -2181,17 +2552,57 @@
       update(time, delta) {
         if (!this.mineralSprite || !this.frameKeys || this.frameKeys.length === 0) return;
 
-        this.rotAngle += (delta / 1000) * 1.65;
-        const cosVal = Math.cos(this.rotAngle);
-        const absCos = Math.abs(cosVal);
+        const dt = delta / 1000;
+        // ゆったり重厚感のある3D回転スピード（約5.6秒で1回転）
+        this.rotAngle = (this.rotAngle + dt * 1.12) % (Math.PI * 2);
+        this.floatTime += dt * 2.1;
 
-        const pseudoWidthScale = (0.32 + 0.68 * absCos) * (cosVal >= 0 ? 1 : -1);
-        this.mineralSprite.scaleX = this.baseGemScale * pseudoWidthScale;
-        this.mineralSprite.scaleY = this.baseGemScale * (1 + Math.sin(this.rotAngle * 0.8) * 0.03);
+        // 浮遊モーション（上下にゆったり呼吸するように浮き沈み）
+        const floatOffset = Math.sin(this.floatTime) * px(4.5);
+        this.mineralSprite.y = this.gemBaseY + floatOffset;
 
-        const norm = ((this.rotAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-        const frameIdx = Math.floor((norm / (Math.PI * 2)) * this.frameKeys.length) % this.frameKeys.length;
+        // 浮き上がった時は下の影が少し小さく薄くなり、近づいた時は濃くなる立体連動
+        if (this.dropShadow) {
+          const shadowRatio = 1 - (floatOffset / px(4.5)) * 0.12;
+          this.dropShadow.scaleX = shadowRatio;
+          this.dropShadow.scaleY = shadowRatio;
+          this.dropShadow.alpha = 0.58 + (floatOffset / px(4.5)) * 0.12;
+        }
+
+        if (this.haloRing) {
+          this.haloRing.rotation += dt * 0.22;
+        }
+
+        // 28枚の真の3Dラスタライズフレームを切り替え（横潰しゼロで厚み・奥行きそのまま回転！）
+        const frameIdx = Math.floor((this.rotAngle / (Math.PI * 2)) * this.frameKeys.length) % this.frameKeys.length;
         this.mineralSprite.setTexture(this.frameKeys[frameIdx]);
+
+        // 周囲を3D軌道で公転する光粒（Z座標の正負で鉱物の手前レイヤー⇔奥レイヤーへ動的に移動！）
+        if (this.orbitParticles) {
+          this.orbitParticles.forEach(p => {
+            p.angle += dt * p.speed;
+            const ox = Math.cos(p.angle) * p.radiusX;
+            const oz = Math.sin(p.angle) * p.radiusZ;
+            const oy = p.yOffset + Math.sin(p.angle * 2) * px(3) + floatOffset * 0.5;
+
+            p.gfx.x = ox;
+            p.gfx.y = oy;
+
+            const depthScale = 0.65 + ((oz / p.radiusZ + 1) * 0.5) * 0.55;
+            const twinkle = 0.55 + 0.45 * Math.sin(time * 0.008 + p.twinklePhase);
+            p.gfx.setScale(depthScale * twinkle);
+            p.gfx.setAlpha(0.35 + 0.65 * twinkle);
+
+            // 奥へ回ったら背面レイヤー、手前へ来たら前面レイヤーへ切り替え
+            if (oz < 0 && p.gfx.parentContainer !== this.backSparkleLayer) {
+              this.frontSparkleLayer.remove(p.gfx, false);
+              this.backSparkleLayer.add(p.gfx);
+            } else if (oz >= 0 && p.gfx.parentContainer !== this.frontSparkleLayer) {
+              this.backSparkleLayer.remove(p.gfx, false);
+              this.frontSparkleLayer.add(p.gfx);
+            }
+          });
+        }
       }
     }
 
@@ -2201,7 +2612,6 @@
      * ============================================================================
      */
     async function bootGame() {
-      // Webフォント読込による文字幅ズレを防ぐ（最大1.2秒待機でフォールバック）
       const fontReadyPromise = (document.fonts && document.fonts.ready)
         ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))])
         : Promise.resolve();
@@ -2215,7 +2625,7 @@
         parent: 'game-container',
         backgroundColor: '#f4f1ea',
         scale: {
-          mode: Phaser.Scale.NONE, // 自前でDPR倍のネイティブ高解像度リサイズを制御（CSS 100%フィットと完全同期）
+          mode: Phaser.Scale.NONE,
           autoCenter: Phaser.Scale.NO_CENTER,
           width: vp.canvasW,
           height: vp.canvasH
@@ -2230,7 +2640,6 @@
 
       const game = new Phaser.Game(config);
 
-      // 画面リサイズ・スマホ回転時に高精細DPRサイズを再計算して全要素を即座に再レイアウト
       let resizeRaf = null;
       const syncViewportSize = () => {
         if (resizeRaf) cancelAnimationFrame(resizeRaf);
