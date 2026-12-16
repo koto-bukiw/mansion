@@ -2,23 +2,31 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>マンション管理士○×道場</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Shippori+Mincho:wght@700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
   <style>
     :root {
-      --paper-bg: #f4f1ea;
-      --paper-sub: #eae4d7;
-      --ink-main: #1f2421;
-      --ink-sub: #545b56;
+      --bg-paper: #f4f1ea;
+      --bg-card: #fbfaf6;
+      --ink-dark: #1f2421;
+      --ink-muted: #5a625d;
       --accent-teal: #1d5c63;
+      --accent-teal-dark: #134045;
       --accent-vermilion: #c83e2b;
-      --border-strong: #2b302c;
+      --accent-vermilion-dark: #982b1c;
+      --border-line: #cfc9bc;
+      --gold-ochre: #b5892e;
     }
 
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
+      -webkit-user-select: none;
     }
 
     html, body {
@@ -27,147 +35,170 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #1b1e1c;
-      font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
-      color: var(--ink-main);
+      background-color: var(--bg-paper);
+      font-family: 'BIZ UDPGothic', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+      color: var(--ink-dark);
     }
 
-    #app-wrapper {
-      position: relative;
+    /* Phaser親要素: flex等による右寄り競合を防ぐためfixedで画面100%を厳密指定 */
+    #game-container {
+      position: fixed;
+      top: 0;
+      left: 0;
       width: 100vw;
       height: 100vh;
-      overflow: hidden;
-      background-image:
-        radial-gradient(#2d332f 1px, transparent 1px),
-        radial-gradient(#252a27 1px, #1b1e1c 1px);
-      background-size: 24px 24px;
-      background-position: 0 0, 12px 12px;
-    }
-
-    #game-container {
-      width: 100%;
-      height: 100%;
+      height: 100dvh;
       margin: 0;
       padding: 0;
       overflow: hidden;
+      background-color: var(--bg-paper);
     }
 
+    /* 高解像度内部CanvasをCSSで100%表示にフィットさせる（ボヤけ＆右寄り完全防止） */
     #game-container canvas {
       display: block;
-      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.55);
+      width: 100% !important;
+      height: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
     }
 
-    /* 全問終了後の解説オーバーレイ */
+    /* 解説一覧モーダルシート（HTML/CSSによる快適スクロール） */
     #review-modal {
       position: fixed;
       inset: 0;
-      z-index: 50;
+      z-index: 100;
+      background: rgba(31, 36, 33, 0.68);
       display: none;
       align-items: center;
       justify-content: center;
-      background: rgba(18, 21, 19, 0.82);
-      padding: 14px;
+      padding: env(safe-area-inset-top, 10px) 10px env(safe-area-inset-bottom, 10px);
     }
 
-    #review-modal.is-open {
+    #review-modal.active {
       display: flex;
+      animation: fadeInModal 0.18s ease-out;
     }
 
-    .review-sheet {
-      width: min(760px, 100%);
-      max-height: 90vh;
-      background: var(--paper-bg);
-      border: 3px solid var(--border-strong);
-      box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.45);
+    @keyframes fadeInModal {
+      from { opacity: 0; transform: scale(0.98); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 640px;
+      height: 92dvh;
+      max-height: 860px;
+      background: var(--bg-paper);
+      background-image:
+        linear-gradient(to right, rgba(29, 92, 99, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(29, 92, 99, 0.06) 1px, transparent 1px);
+      background-size: 20px 20px;
+      border: 2px solid var(--ink-dark);
+      border-radius: 8px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
       display: flex;
       flex-direction: column;
       overflow: hidden;
     }
 
-    .review-header {
-      padding: 14px 18px;
-      background: var(--border-strong);
-      color: #f7f4ed;
+    .modal-header {
+      background: var(--ink-dark);
+      color: #f4f1ea;
+      padding: 14px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      border-bottom: 3px solid var(--accent-teal);
+      flex-shrink: 0;
     }
 
-    .review-header h2 {
-      margin: 0;
-      font-size: 1.08rem;
-      letter-spacing: 0.04em;
-      font-weight: 700;
+    .modal-title {
+      font-family: 'Shippori Mincho', serif;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
     }
 
-    .review-close-btn {
-      appearance: none;
-      border: 2px solid #f7f4ed;
+    .modal-close-btn {
       background: var(--accent-vermilion);
       color: #fff;
-      font-weight: 700;
-      font-size: 0.9rem;
-      padding: 6px 14px;
-      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+      padding: 7px 14px;
       font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
     }
 
-    .review-close-btn:active {
+    .modal-close-btn:active {
       transform: translateY(1px);
     }
 
-    .review-summary-bar {
-      padding: 10px 18px;
-      background: var(--paper-sub);
-      border-bottom: 2px solid var(--border-strong);
-      font-size: 0.9rem;
-      font-weight: 700;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-      color: var(--ink-main);
-    }
-
-    .review-list {
-      padding: 14px 18px 22px;
+    .modal-body {
+      flex: 1;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
+      padding: 14px 12px 28px;
       user-select: text;
+      -webkit-user-select: text;
     }
 
-    .review-item {
-      background: #fbf9f4;
-      border: 2px solid #beb7a6;
-      border-left-width: 7px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
+    .review-summary-bar {
+      background: var(--bg-card);
+      border: 1.5px solid var(--ink-dark);
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 700;
     }
 
-    .review-item.correct {
-      border-left-color: var(--accent-teal);
+    .review-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-line);
+      border-left: 6px solid var(--accent-teal);
+      border-radius: 6px;
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 0 rgba(31, 36, 33, 0.08);
     }
 
-    .review-item.wrong {
+    .review-card.wrong {
       border-left-color: var(--accent-vermilion);
     }
 
-    .review-meta {
+    .review-card-top {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-      font-size: 0.84rem;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--border-line);
+    }
+
+    .review-q-num {
       font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .badge-judge {
       display: inline-block;
       padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 12px;
+      font-weight: 700;
       color: #fff;
-      font-size: 0.78rem;
     }
 
     .badge-judge.ok {
@@ -178,1708 +209,2045 @@
       background: var(--accent-vermilion);
     }
 
-    .review-q {
-      margin: 6px 0 8px;
-      font-size: 0.95rem;
-      line-height: 1.55;
-      color: var(--ink-main);
+    .review-qid {
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--ink-muted);
+      background: #eae5d9;
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+
+    .review-q-text {
+      font-size: 15.5px;
+      line-height: 1.65;
+      color: var(--ink-dark);
+      margin-bottom: 10px;
       font-weight: 700;
     }
 
-    .review-exp {
-      margin: 0;
-      padding-top: 8px;
-      border-top: 1px dashed #c8c1b0;
-      font-size: 0.88rem;
-      line-height: 1.65;
-      color: #363c38;
+    .review-ans-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13.5px;
+      background: #f1ede2;
+      padding: 7px 10px;
+      border-radius: 4px;
+      margin-bottom: 10px;
     }
 
-    #hidden-json-input {
+    .ans-mark-o { color: var(--accent-teal); font-weight: 700; }
+    .ans-mark-x { color: var(--accent-vermilion); font-weight: 700; }
+
+    .review-exp-text {
+      font-size: 14px;
+      line-height: 1.68;
+      color: #2f3632;
+      border-top: 1px solid #e6e1d5;
+      padding-top: 8px;
+    }
+
+    #json-file-input {
       display: none;
     }
   </style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/4.3.0/phaser.min.js"></script>
-  <!--
-    file:// 直開きでもブラウザのCORS制限を受けずに同ディレクトリから自動読込するためのscriptタグ。
-    同じフォルダに questions.js (先頭が window.QUIZ_DATA = { ... }; のファイル) があれば即座に自動読込されます。
-    存在しなくてもエラーで止まらないようになっています。
-  -->
-  <script src="./questions.js"></script>
 </head>
 <body>
-  <div id="app-wrapper">
-    <div id="game-container"></div>
-  </div>
+  <div id="game-container"></div>
 
-  <input type="file" id="hidden-json-input" accept=".json,.js,application/json,text/javascript" />
+  <!-- ローカル環境等で手動JSON読込するためのinput -->
+  <input type="file" id="json-file-input" accept=".json,application/json" />
 
-  <div id="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-modal-title">
-    <div class="review-sheet">
-      <div class="review-header">
-        <h2 id="review-modal-title">回答結果・解説一覧</h2>
-        <button type="button" class="review-close-btn" id="review-close-btn">結果画面へ戻る</button>
+  <!-- 全12問 結果・解説モーダル -->
+  <div id="review-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title-label">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title" id="modal-title-label">全12問 回答結果・解説一覧</div>
+        <button type="button" class="modal-close-btn" id="modal-close-btn">閉じる</button>
       </div>
-      <div class="review-summary-bar" id="review-summary-bar"></div>
-      <div class="review-list" id="review-list"></div>
+      <div class="modal-body" id="modal-body-content"></div>
     </div>
   </div>
 
   <script>
-    (() => {
-      'use strict';
+    /**
+     * ============================================================================
+     * 1. ゲームバランス調整パラメーター（後から数値を簡単に書き換えて調整可能）
+     * ============================================================================
+     */
+    const GAME_BALANCE = {
+      timeLimitSec: 12.0,          // 1問あたりの回答制限時間（秒）
+      dangerThresholdSec: 3.0,     // 緊迫演出（振動・赤枠脈動・警告音）の開始残り秒数
+      totalQuestions: 12,          // 1プレイあたりの出題数
 
-      /* =========================================================================
-       * ★ ゲームバランス・表示設定パラメーター（ここを書き換えて調整できます）
-       * ========================================================================= */
-      const GAME_BALANCE = {
-        // 同じディレクトリに置く問題ファイルパス（fetch可能な環境用）
-        jsonFilePath: './questions.json',
+      // スコア計算パラメーター
+      baseScorePerCorrect: 500,    // 1問正解あたりの基礎点
+      maxSpeedBonusPerQ: 350,      // 残り時間100%時の最大スピードボーナス点
+      comboStepBonus: 60,          // 連続正解1コンボごとの加算点（2連続=+60, 3連続=+120...）
+      maxComboBonusPerQ: 450,      // 1問あたりのコンボボーナス上限
 
-        // 一度選択した questions.json をブラウザに記憶して次回以降自動起動するための保存キー
-        localStorageCacheKey: 'mankan_quiz_cached_json_v1',
+      // 鉱物鑑定レア度抽選テーブル（獲得スコアに応じた重み付け抽選）
+      rarityTiers: [
+        { minScore: 11200, weights: { SSS: 48, SS: 36, S: 14, A: 2,  B: 0,  N: 0  } },
+        { minScore: 9500,  weights: { SSS: 18, SS: 42, S: 30, A: 10, B: 0,  N: 0  } },
+        { minScore: 7600,  weights: { SSS: 4,  SS: 20, S: 44, A: 26, B: 6,  N: 0  } },
+        { minScore: 5600,  weights: { SSS: 0,  SS: 5,  S: 25, A: 45, B: 22, N: 3  } },
+        { minScore: 3400,  weights: { SSS: 0,  SS: 0,  S: 6,  A: 26, B: 50, N: 18 } },
+        { minScore: 0,     weights: { SSS: 0,  SS: 0,  S: 0,  A: 6,  B: 34, N: 60 } }
+      ]
+    };
 
-        // ヘッダーの黒い帯に表示するタイトル文字列
-        headerTitle: 'マンション管理士○×道場',
+    /**
+     * ============================================================================
+     * 2. カラー＆スタイル定数（和モダン・資格実務書＆レトロ携帯機風）
+     * ============================================================================
+     */
+    const THEME = {
+      paper: 0xf4f1ea,
+      card: 0xfbfaf6,
+      cardSub: 0xede8dc,
+      gridLine: 0xe3ded2,
+      ink: 0x1f2421,
+      inkHex: '#1f2421',
+      mutedHex: '#5a625d',
+      teal: 0x1d5c63,
+      tealDark: 0x123c41,
+      tealHex: '#1d5c63',
+      vermilion: 0xc83e2b,
+      vermilionDark: 0x8f281a,
+      vermilionHex: '#c83e2b',
+      ochre: 0xb5892e,
+      border: 0xcfc9bc,
+      fontSans: '"BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif',
+      fontSerif: '"Shippori Mincho", "Yu Mincho", serif'
+    };
 
-        // 1プレイあたりの出題数
-        totalQuestions: 12,
+    /**
+     * ============================================================================
+     * 3. 全25種類のドット絵鉱物マスターデータ
+     * ============================================================================
+     */
+    const MINERALS_25 = [
+      // SSS (2種)
+      { id: 'diamond', name: 'ダイヤモンド', rarity: 'SSS', shape: 'brilliant', colors: ['#ffffff', '#dff6ff', '#9ad9f5', '#5aa9d6', '#2c4d6b'], desc: 'モース硬度10の至高の輝き。管理組合運営の盤石なる知識の結晶。' },
+      { id: 'alexandrite', name: 'アレキサンドライト', rarity: 'SSS', shape: 'octahedron', colors: ['#e8fff8', '#3ca385', '#1d695e', '#7c2d73', '#3b153c'], desc: '昼は青緑、夜は赤紫へ変色する皇帝の宝石。難問を見抜く二面性の眼力。' },
 
-        // 1問あたりの制限時間（秒）
-        timeLimitSec: 10.0,
+      // SS (3種)
+      { id: 'ruby', name: 'ルビー', rarity: 'SS', shape: 'brilliant', colors: ['#ffd6de', '#f24b6a', '#c91839', '#870b24', '#450512'], desc: '情熱の紅玉（コランダム）。区分所有法の核心を射抜く鋭き審美眼。' },
+      { id: 'sapphire', name: 'サファイア', rarity: 'SS', shape: 'brilliant', colors: ['#d9ebff', '#4b8bf5', '#1d4ed8', '#142d82', '#0b1742'], desc: '透徹なる蒼玉。冷静沈着な規約解釈とタイムマネジメントの証。' },
+      { id: 'emerald', name: 'エメラルド', rarity: 'SS', shape: 'hexPrism', colors: ['#d8fce7', '#38c976', '#118c4f', '#0a5932', '#06331c'], desc: '悠久の翠玉。複雑な建築・設備基準をも見通す深い洞察力。' },
 
-        // 残り何秒以下になったらゲージ振動＆赤枠点滅の緊迫演出を始めるか（秒）
-        dangerThresholdSec: 3.0,
+      // S (5種)
+      { id: 'opal', name: 'オパール', rarity: 'S', shape: 'cabochon', colors: ['#ffffff', '#bbf7e6', '#ffd1dc', '#99d5ff', '#5e6b8c'], desc: '虹色の遊色効果を宿す貴蛋白石。多彩な出題分野に自在に対応。' },
+      { id: 'tanzanite', name: 'タンザナイト', rarity: 'S', shape: 'hexPrism', colors: ['#e3dfff', '#7f70f5', '#4c3ec7', '#2c2282', '#171147'], desc: '夕暮れのキリマンジャロを映す青紫石。高い集中力が光る好成績。' },
+      { id: 'aquamarine', name: 'アクアマリン', rarity: 'S', shape: 'hexPrism', colors: ['#e8fcff', '#8be3f5', '#3db5cf', '#1f7a91', '#10424f'], desc: '穏やかな海藍石。淀みないスピード回答で波に乗る実力者。' },
+      { id: 'imperial_topaz', name: 'インペリアルトパーズ', rarity: 'S', shape: 'hexPrism', colors: ['#fff3d6', '#f7b955', '#d97c1e', '#96490b', '#4d2304'], desc: '気品あふれるシェリー酒色の皇帝黄玉。安定した得点力の象徴。' },
+      { id: 'paraiba', name: 'パライバトルマリン', rarity: 'S', shape: 'cluster', colors: ['#e0ffff', '#3cf0e4', '#08b5b8', '#07717d', '#043b42'], desc: '鮮烈なネオンブルーの電気石。閃きと瞬発力に優れた快心の出来。' },
 
-        // 回答してから次の問題へ切り替わるまでの待機時間（ミリ秒）
-        transitionDelayMs: 620,
+      // A (5種)
+      { id: 'amethyst', name: 'アメジスト', rarity: 'A', shape: 'cluster', colors: ['#f3e3ff', '#b56df0', '#7e33bd', '#4f1b7d', '#290c42'], desc: '誠実と調和の紫水晶。基礎論点を着実に押さえた堅実な回答ぶり。' },
+      { id: 'garnet', name: 'ガーネット', rarity: 'A', shape: 'octahedron', colors: ['#ffd9d4', '#cf4438', '#911f17', '#590f0a', '#2e0604'], desc: '実りの柘榴石。地道な反復演習が確かな実力へと結実しています。' },
+      { id: 'peridot', name: 'ペリドット', rarity: 'A', shape: 'octahedron', colors: ['#f2ffd6', '#a8e048', '#6da81d', '#436b0c', '#223805'], desc: '太陽の石・橄欖石。迷いを振り払う明快な判断が光ります。' },
+      { id: 'spinel', name: 'スピネル', rarity: 'A', shape: 'octahedron', colors: ['#ffe0ec', '#f05995', '#b82562', '#75123b', '#3d071d'], desc: '八面体結晶が美しい尖晶石。もう一段の飛躍で上位宝石も目前。' },
+      { id: 'blue_zircon', name: 'ブルージルコン', rarity: 'A', shape: 'brilliant', colors: ['#e3fbff', '#6bd4f0', '#2396ba', '#135c75', '#09303d'], desc: '高い屈折率で煌めく風信子石。正確な条文知識が磨かれています。' },
 
-        // 得点計算パラメーター
-        scoring: {
-          basePoint: 500,        // 1問正解ごとの基礎点
-          maxSpeedBonus: 300,    // 即答時の最大タイムボーナス（残り時間割合に応じて付与）
-          comboStepBonus: 80,    // 連続正解数 × この数値 をコンボボーナスとして加算
-          maxComboBonus: 800     // 1問あたりのコンボボーナスの上限値
+      // B (5種)
+      { id: 'lapis', name: 'ラピスラズリ', rarity: 'B', shape: 'cabochon', colors: ['#d9c26c', '#3d66c4', '#1d3a8a', '#122459', '#091230'], desc: '金色のパイライトが瞬く瑠璃石。古今の知恵を蓄える修練の途上。' },
+      { id: 'turquoise', name: 'ターコイズ', rarity: 'B', shape: 'cabochon', colors: ['#d9fff9', '#4cc9bd', '#22968b', '#18635c', '#2b2623'], desc: '旅人を守るトルコ石。苦手単元を補強すれば一気にスコアが伸びます。' },
+      { id: 'malachite', name: 'マラカイト', rarity: 'B', shape: 'banded', colors: ['#b8f5cf', '#42b871', '#1b7d43', '#0e4d28', '#062914'], desc: '縞模様が美しい孔雀石。条文の細かな例外規定を丁寧に確認しよう。' },
+      { id: 'fluorite', name: 'フローライト', rarity: 'B', shape: 'octahedron', colors: ['#dcfff5', '#68d4b8', '#5e7ce0', '#453a94', '#221c4d'], desc: '天才の石と呼ばれる蛍石。思考の整理で正答率がさらに安定します。' },
+      { id: 'moonstone', name: 'ムーンストーン', rarity: 'B', shape: 'cabochon', colors: ['#ffffff', '#dcebff', '#b8cce8', '#879ab8', '#4f5d75'], desc: '青白いシラーが浮かぶ月長石。焦らず一問ずつ根拠を確かめよう。' },
+
+      // N (5種)
+      { id: 'quartz', name: '水晶', rarity: 'N', shape: 'cluster', colors: ['#ffffff', '#edf5f7', '#cadce0', '#96aeb5', '#586c73'], desc: 'すべてを浄化する透明な石英結晶。まずは基本条文の反復から始めよう。' },
+      { id: 'citrine', name: 'シトリン', rarity: 'N', shape: 'hexPrism', colors: ['#fffbe0', '#f5d467', '#cca029', '#8c6812', '#4a3507'], desc: '温かな黄金色の黄水晶。解説シートを読み込めば次は一気に得点アップ！' },
+      { id: 'pyrite', name: 'パイライト', rarity: 'N', shape: 'octahedron', colors: ['#fff9db', '#d9c47e', '#a38d49', '#6e5d2a', '#3b3114'], desc: '金属光沢を放つ黄鉄鉱。ひっかけ選択肢を見抜く訓練を重ねよう。' },
+      { id: 'obsidian', name: 'オブシディアン', rarity: 'N', shape: 'banded', colors: ['#9ca8ab', '#4d5659', '#292f30', '#171b1c', '#0a0c0d'], desc: '鋭い断面を持つ黒曜石。悔しさをバネに解説一覧で弱点を斬ろう。' },
+      { id: 'hematite', name: 'ヘマタイト', rarity: 'N', shape: 'cabochon', colors: ['#e3e8eb', '#95a1a8', '#5c666b', '#363c40', '#1a1d1f'], desc: '重厚な銀黒色の赤鉄鉱。一歩ずつ基礎を固めれば必ず道は拓けます。' }
+    ];
+
+    const RARITY_STYLE = {
+      SSS: { bg: 0x7c1d2f, border: 0xf5d061, text: '#fff6d6', label: 'SSS 神話級' },
+      SS:  { bg: 0x9c2c1d, border: 0xf0c254, text: '#fff8e3', label: 'SS 伝説級' },
+      S:   { bg: 0x8f6518, border: 0xe8c76b, text: '#ffffff', label: 'S 特選級' },
+      A:   { bg: 0x1d5c63, border: 0x7fd1d8, text: '#ffffff', label: 'A 優良級' },
+      B:   { bg: 0x3b5c45, border: 0x96c4a3, text: '#ffffff', label: 'B 良質級' },
+      N:   { bg: 0x4f5451, border: 0xb5bab7, text: '#ffffff', label: 'N 原石級' }
+    };
+
+    /**
+     * ============================================================================
+     * 4. フォールバック内蔵問題データ（questions.json と完全同一スキーマ）
+     * ============================================================================
+     */
+    const FALLBACK_QUESTIONS_DATA = {
+      title: "マンション管理士 実戦○×問題集",
+      version: "1.1",
+      sections: [
+        {
+          id: "law",
+          name: "区分所有法・標準管理規約",
+          questions: [
+            {
+              id: "law_f01",
+              q: "共用部分の重大変更（その形状又は効用の著しい変更を伴うもの）は、区分所有法上、区分所有者及び議決権の各4分の3以上の多数による集会の決議で決するが、規約でこの区分所有者の定数を過半数まで減ずることができる。",
+              a: true,
+              exp: "区分所有法17条1項のとおり正しい。共用部分の変更（重大変更）は原則として区分所有者及び議決権の各3/4以上の決議を要しますが、規約で「区分所有者の定数（頭数）」のみ過半数まで減ずることができます（議決権の定数は減らせません）。"
+            },
+            {
+              id: "law_f02",
+              q: "管理者は、集会において、毎年2回一定の時期に、その事務に関する報告をしなければならない。",
+              a: false,
+              exp: "誤り。区分所有法43条により、管理者が集会において事務に関する報告をしなければならないのは「毎年1回一定の時期」です。"
+            },
+            {
+              id: "law_f03",
+              q: "標準管理規約（単棟型）によれば、組合員が総会に代理人を出席させる場合、規約に定められた範囲の者であれば、代理権を証する書面を理事長に提出することなく議決権を行使できる。",
+              a: false,
+              exp: "誤り。標準管理規約46条6項により、代理人は代理権を証する書面（委任状）を理事長に提出しなければなりません。"
+            },
+            {
+              id: "law_f04",
+              q: "建物の価格の2分の1以下に相当する部分が滅失した場合（小規模滅失）、規約に別段の定めがない限り、各区分所有者は単独で滅失した共用部分を復旧することができる。",
+              a: true,
+              exp: "正しい。区分所有法61条1項により、小規模滅失において復旧の決議や規約の別段の定めがないときは、各区分所有者が単独で滅失した共用部分を復旧できます。"
+            }
+          ]
         },
-
-        // テキスト描画の内部解像度倍率（デスクトップ拡大時でも文字をくっきり鮮明にする）
-        textResolution: Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio || 2))),
-
-        // 獲得スコアに応じた鉱物レアリティの出現重みテーブル（上から順にスコア閾値を判定）
-        rarityRollTable: [
-          { minScore: 9800, weights: { SSS: 36, SS: 36, S: 20, A:  8, B:  0, N:  0 } },
-          { minScore: 8200, weights: { SSS: 15, SS: 32, S: 33, A: 15, B:  5, N:  0 } },
-          { minScore: 6500, weights: { SSS:  5, SS: 16, S: 34, A: 30, B: 12, N:  3 } },
-          { minScore: 4600, weights: { SSS:  1, SS:  6, S: 18, A: 35, B: 28, N: 12 } },
-          { minScore: 2500, weights: { SSS:  0, SS:  2, S:  8, A: 22, B: 40, N: 28 } },
-          { minScore:    0, weights: { SSS:  0, SS:  0, S:  2, A: 10, B: 33, N: 55 } }
-        ]
-      };
-
-      /* =========================================================================
-       * 1. 25種類の鉱物データ定義 ＆ WebAudio効果音
-       * ========================================================================= */
-      const FONT_MAIN = '"BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif';
-
-      function addSharpText(scene, x, y, content, style = {}) {
-        const mergedStyle = Object.assign({
-          fontFamily: FONT_MAIN,
-          padding: { x: 2, y: 3 }
-        }, style);
-        const txt = scene.add.text(x, y, content, mergedStyle);
-        if (typeof txt.setResolution === 'function') {
-          txt.setResolution(GAME_BALANCE.textResolution);
-        } else if (txt.style && typeof txt.style.setResolution === 'function') {
-          txt.style.setResolution(GAME_BALANCE.textResolution);
-        }
-        return txt;
-      }
-
-      const MINERALS = [
-        // SSS (2種)
-        { id: 'diamond', name: 'ダイヤモンド', en: 'Diamond', rarity: 'SSS', shape: 'octa', colors: ['#ffffff', '#e0f7ff', '#9be4ff', '#4fb3e8', '#1d4f7a'] },
-        { id: 'alexandrite', name: 'アレキサンドライト', en: 'Alexandrite', rarity: 'SSS', shape: 'emerald', colors: ['#f2e6ff', '#27b38a', '#9c2f7a', '#1b6e58', '#3c1438'] },
-        // SS (3種)
-        { id: 'ruby', name: 'ルビー', en: 'Ruby', rarity: 'SS', shape: 'cushion', colors: ['#ffd6e0', '#ff4d6d', '#d90429', '#9b001e', '#4a0010'] },
-        { id: 'sapphire', name: 'サファイア', en: 'Sapphire', rarity: 'SS', shape: 'cushion', colors: ['#dbeafe', '#60a5fa', '#2563eb', '#1e3a8a', '#0f1d4a'] },
-        { id: 'emerald', name: 'エメラルド', en: 'Emerald', rarity: 'SS', shape: 'emerald', colors: ['#d8f3dc', '#52b788', '#1b9aaa', '#136f50', '#083b2a'] },
-        // S (5種)
-        { id: 'opal', name: 'プレシャスオパール', en: 'Opal', rarity: 'S', shape: 'cabochon', colors: ['#ffffff', '#ffadad', '#a0e7e5', '#b4f8c8', '#5e6472'] },
-        { id: 'tanzanite', name: 'タンザナイト', en: 'Tanzanite', rarity: 'S', shape: 'prism', colors: ['#e0e7ff', '#818cf8', '#4f46e5', '#3730a3', '#1e1b4b'] },
-        { id: 'aquamarine', name: 'アクアマリン', en: 'Aquamarine', rarity: 'S', shape: 'emerald', colors: ['#ecfeff', '#a5f3fc', '#22d3ee', '#0891b2', '#164e63'] },
-        { id: 'topaz', name: 'インペリアルトパーズ', en: 'Imperial Topaz', rarity: 'S', shape: 'prism', colors: ['#fff3cd', '#ffbe5c', '#f58220', '#c45100', '#5e2400'] },
-        { id: 'tourmaline', name: 'パライバトルマリン', en: 'Paraiba Tourmaline', rarity: 'S', shape: 'prism', colors: ['#e0fbfc', '#56f0de', '#00bfa5', '#00796b', '#003d33'] },
-        // A (5種)
-        { id: 'amethyst', name: 'アメジスト', en: 'Amethyst', rarity: 'A', shape: 'cluster', colors: ['#f3e8ff', '#c084fc', '#9333ea', '#6b21a8', '#3b0764'] },
-        { id: 'garnet', name: 'ガーネット', en: 'Garnet', rarity: 'A', shape: 'octa', colors: ['#ffccd5', '#e5383b', '#a4161a', '#660708', '#370617'] },
-        { id: 'peridot', name: 'ペリドット', en: 'Peridot', rarity: 'A', shape: 'cushion', colors: ['#f4fce3', '#c0eb75', '#82c91e', '#5c940d', '#2b4a05'] },
-        { id: 'spinel', name: 'レッドスピネル', en: 'Spinel', rarity: 'A', shape: 'octa', colors: ['#ffe3ec', '#ff6b9d', '#e01e5a', '#9e0b3b', '#4d041d'] },
-        { id: 'zircon', name: 'ブルージルコン', en: 'Zircon', rarity: 'A', shape: 'octa', colors: ['#e3fafc', '#66d9e8', '#15aabf', '#0b7285', '#063944'] },
-        // B (5種)
-        { id: 'lapis', name: 'ラピスラズリ', en: 'Lapis Lazuli', rarity: 'B', shape: 'cabochon', colors: ['#facc15', '#3b82f6', '#1d4ed8', '#1e3a8a', '#0f172a'] },
-        { id: 'turquoise', name: 'ターコイズ', en: 'Turquoise', rarity: 'B', shape: 'cabochon', colors: ['#d1fae5', '#4ad8c7', '#149e94', '#0f6a66', '#2c2520'] },
-        { id: 'malachite', name: 'マラカイト（孔雀石）', en: 'Malachite', rarity: 'B', shape: 'cabochon', colors: ['#b7efc5', '#4ad66d', '#208b3a', '#155d27', '#0a3214'] },
-        { id: 'fluorite', name: 'フローライト（蛍石）', en: 'Fluorite', rarity: 'B', shape: 'octa', colors: ['#e0fbfc', '#72efdd', '#7400b8', '#4ea8de', '#240046'] },
-        { id: 'moonstone', name: 'ムーンストーン', en: 'Moonstone', rarity: 'B', shape: 'cabochon', colors: ['#ffffff', '#dbeafe', '#bfdbfe', '#93a8c7', '#475569'] },
-        // N (5種)
-        { id: 'quartz', name: '水晶（クリスタル）', en: 'Rock Crystal', rarity: 'N', shape: 'cluster', colors: ['#ffffff', '#f1f5f9', '#cbd5e1', '#94a3b8', '#475569'] },
-        { id: 'citrine', name: 'シトリン（黄水晶）', en: 'Citrine', rarity: 'N', shape: 'cluster', colors: ['#fef9c3', '#fde047', '#eab308', '#a16207', '#422006'] },
-        { id: 'pyrite', name: 'パイライト（黄鉄鉱）', en: 'Pyrite', rarity: 'N', shape: 'cube', colors: ['#fef3c7', '#e5c158', '#b38f32', '#785f1e', '#382c0d'] },
-        { id: 'obsidian', name: 'オブシディアン（黒曜石）', en: 'Obsidian', rarity: 'N', shape: 'cube', colors: ['#cbd5e1', '#64748b', '#334155', '#1e293b', '#090d14'] },
-        { id: 'hematite', name: 'ヘマタイト（赤鉄鉱）', en: 'Hematite', rarity: 'N', shape: 'cube', colors: ['#f1f5f9', '#94a3b8', '#52525b', '#27272a', '#7f1d1d'] }
-      ];
-
-      const RARITY_META = {
-        SSS: { label: 'SSS', title: '神話級・至高結晶', color: '#b45309', badgeBg: '#fef3c7', border: '#b45309', glow: 0xffd166 },
-        SS:  { label: 'SS',  title: '特級・三大貴石級', color: '#be123c', badgeBg: '#ffe4e6', border: '#9f1239', glow: 0xff5d8f },
-        S:   { label: 'S',   title: '一級・希少宝石',   color: '#0369a1', badgeBg: '#e0f2fe', border: '#075985', glow: 0x4cc9f0 },
-        A:   { label: 'A',   title: '上質・半貴石結晶', color: '#6d28d9', badgeBg: '#ede9fe', border: '#5b21b6', glow: 0xb5838d },
-        B:   { label: 'B',   title: '良質・装飾鉱物',   color: '#15803d', badgeBg: '#dcfce7', border: '#166534', glow: 0x74c69d },
-        N:   { label: 'N',   title: '基本・原石標本',   color: '#374151', badgeBg: '#e5e7eb', border: '#374151', glow: 0xadb5bd }
-      };
-
-      function rollMineralByScore(score) {
-        const row = GAME_BALANCE.rarityRollTable.find(r => score >= r.minScore)
-          || GAME_BALANCE.rarityRollTable[GAME_BALANCE.rarityRollTable.length - 1];
-        const weights = row.weights;
-        const totalWeight = Object.values(weights).reduce((acc, v) => acc + v, 0);
-        let r = Math.random() * totalWeight;
-        let chosenRarity = 'N';
-        for (const [tier, w] of Object.entries(weights)) {
-          if (r < w) {
-            chosenRarity = tier;
-            break;
-          }
-          r -= w;
-        }
-        const candidates = MINERALS.filter(m => m.rarity === chosenRarity);
-        return candidates[Math.floor(Math.random() * candidates.length)];
-      }
-
-      class SoundFX {
-        constructor() {
-          this.ctx = null;
-          this.muted = false;
-        }
-        unlock() {
-          if (!this.ctx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) this.ctx = new AudioCtx();
-          }
-          if (this.ctx && this.ctx.state === 'suspended') {
-            this.ctx.resume();
-          }
-        }
-        tone(freq, duration, type = 'triangle', gainVal = 0.12, delay = 0) {
-          if (this.muted || !this.ctx) return;
-          const now = this.ctx.currentTime + delay;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = type;
-          osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(0.0001, now);
-          gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + duration + 0.02);
-        }
-        playClick() {
-          this.unlock();
-          this.tone(620, 0.06, 'square', 0.06, 0);
-        }
-        playCorrect(combo) {
-          this.unlock();
-          const boost = Math.min(combo * 22, 180);
-          this.tone(660 + boost, 0.11, 'triangle', 0.14, 0);
-          this.tone(880 + boost, 0.18, 'triangle', 0.14, 0.09);
-        }
-        playWrong() {
-          this.unlock();
-          this.tone(220, 0.16, 'sawtooth', 0.11, 0);
-          this.tone(165, 0.24, 'sawtooth', 0.11, 0.12);
-        }
-        playTick(urgent) {
-          if (this.muted || !this.ctx) return;
-          this.tone(urgent ? 940 : 700, 0.05, 'square', urgent ? 0.08 : 0.04, 0);
-        }
-        playGemReveal(rarity) {
-          this.unlock();
-          const notes = (rarity === 'SSS' || rarity === 'SS')
-            ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
-            : [440, 554.37, 659.25, 880];
-          notes.forEach((n, idx) => {
-            this.tone(n, 0.22, 'triangle', 0.11, idx * 0.08);
-          });
-        }
-      }
-
-      const sfx = new SoundFX();
-
-      /* =========================================================================
-       * 2. 問題データ読込制御（ランダムID検証・自動補完・questions.js/json対応）
-       * ========================================================================= */
-      const AppState = {
-        bank: null,
-        loadedSourceLabel: '',
-        selectedSectionId: 'ALL',
-        lastResult: null
-      };
-
-      function generateRandomQuestionId(sectionId, seenIds) {
-        let candidate = '';
-        do {
-          const rand = Math.random().toString(36).slice(2, 8);
-          candidate = `${sectionId}_${rand}`;
-        } while (seenIds.has(candidate));
-        return candidate;
-      }
-
-      function validateQuizBank(data) {
-        if (!data || !Array.isArray(data.sections) || data.sections.length === 0) {
-          throw new Error('データ内に sections 配列が見つかりません。');
-        }
-        const seenIds = new Set();
-        let count = 0;
-
-        for (const sec of data.sections) {
-          if (!sec.id || !sec.name || !Array.isArray(sec.questions)) {
-            throw new Error('各単元に id, name, questions が必要です。');
-          }
-          for (const q of sec.questions) {
-            if (typeof q.q !== 'string' || typeof q.a !== 'boolean' || typeof q.exp !== 'string') {
-              throw new Error('各問題には q(文字列), a(真偽値), exp(文字列) が必要です。');
+        {
+          id: "practice",
+          name: "管理実務・適正化法",
+          questions: [
+            {
+              id: "prc_f01",
+              q: "マンション管理業者は、管理事務の委託を受けた管理組合に管理者等が置かれている場合、新たに管理受託契約を締結する際の重要事項の説明は当該管理者等に対してのみ行えば足り、各区分所有者への説明会開催までは要しない。",
+              a: false,
+              exp: "誤り。マンション管理適正化法72条1項により、新たに管理受託契約を締結しようとする場合（従前と同一条件の更新を除く）、管理者等が置かれていても「区分所有者等全員及び管理者等」に対し説明会を開催し、管理業務主任者をして重要事項の説明をさせなければなりません。"
+            },
+            {
+              id: "prc_f02",
+              q: "マンション管理士の登録を受けようとする者が破産手続開始の決定を受けて復権を得ない者である場合、国土交通大臣はその登録を拒否しなければならない。",
+              a: true,
+              exp: "正しい。マンション管理適正化法30条1項2号により、破産手続開始の決定を受けて復権を得ない者はマンション管理士の欠格事由に該当します。"
+            },
+            {
+              id: "prc_f03",
+              q: "マンション管理業者の登録の有効期間は3年であり、有効期間の満了後も引き続きマンション管理業を営もうとする者は更新の登録を受けなければならない。",
+              a: false,
+              exp: "誤り。マンション管理適正化法44条3項により、マンション管理業者の登録の有効期間は「5年」です（更新申請は期間満了の90日前から30日前までに行います）。"
+            },
+            {
+              id: "prc_f04",
+              q: "管理業務主任者証の有効期間は5年であり、更新を受けようとする者は登録講習機関が行う講習を受けなければならない。",
+              a: true,
+              exp: "正しい。マンション管理適正化法60条・61条により、管理業務主任者証の有効期間は5年であり、更新には交付申請前6月以内に行われる講習の受講が必要です。"
             }
-            // idが未指定またはマージ時に重複していた場合は、衝突しないランダムIDを自動採番
-            if (typeof q.id !== 'string' || !q.id.trim() || seenIds.has(q.id)) {
-              q.id = generateRandomQuestionId(sec.id, seenIds);
+          ]
+        },
+        {
+          id: "accounting",
+          name: "管理組合の会計・税務",
+          questions: [
+            {
+              id: "acc_f01",
+              q: "管理組合の会計処理における「発生主義」の原則によれば、3月決算の管理組合において4月分の管理費を3月中に前受けした場合、3月期の収支計算書（当期収入）に4月分の管理費収入を計上する。",
+              a: false,
+              exp: "誤り。発生主義では収入・費用をその事実が発生した帰属期間に計上します。3月中に受け取った4月分管理費は翌期に帰属するため、当期末の貸借対照表に「前受金（負債）」として計上し、当期の管理費収入には計上しません。"
+            },
+            {
+              id: "acc_f02",
+              q: "法人格のない管理組合であっても、外部の第三者に対して駐車場を継続的に賃貸して収益事業を行っている場合、その収益事業から生じた所得に対しては法人税が課される。",
+              a: true,
+              exp: "正しい。人格のない社団等とみなされる管理組合は、本来業務（組合員からの管理費等）は非課税ですが、外部への駐車場賃貸などの収益事業から生じた所得には法人税が課されます。"
+            },
+            {
+              id: "acc_f03",
+              q: "管理組合が組合員から徴収する管理費および修繕積立金は、対価性のある役務提供に該当するため、すべて消費税の課税対象売上げとなる。",
+              a: false,
+              exp: "誤り。管理組合が組合員から収受する管理費や修繕積立金は、相互扶助的な共益費であり資産の譲渡等の対価に該当しないため、消費税は不課税（課税対象外）です。"
+            },
+            {
+              id: "acc_f04",
+              q: "貸借対照表において「未収管理費」は資産の部に計上され、「未払金」は負債の部に計上される。",
+              a: true,
+              exp: "正しい。将来現金として回収する権利である「未収管理費」は資産の部、将来支払う義務である「未払金」は負債の部に計上されます。"
             }
-            seenIds.add(q.id);
-            count++;
-          }
+          ]
+        },
+        {
+          id: "building",
+          name: "建築基準法・マンション設備",
+          questions: [
+            {
+              id: "bld_f01",
+              q: "建築基準法上、高さが20mを超える建築物には、周囲の状況によって安全上支障がない場合を除き、有効に避雷設備を設けなければならない。",
+              a: true,
+              exp: "正しい。建築基準法33条により、高さ20mを超える建築物には原則として有効な避雷設備を設けなければなりません（非常用昇降機は高さ31m超）。"
+            },
+            {
+              id: "bld_f02",
+              q: "マンションの給水方式のうち「水道直結増圧方式」は、受水槽を設置してポンプで各住戸へ給水する方式であるため、受水槽の定期的な清掃が不可欠である。",
+              a: false,
+              exp: "誤り。水道直結増圧方式は、水道本管から引き込んだ水を「受水槽を介さず」増圧給水設備（ブースターポンプ）で直接各住戸へ送る方式であり、受水槽が不要となるのが大きな特徴です。"
+            },
+            {
+              id: "bld_f03",
+              q: "鉄筋コンクリート造において、コンクリートの中性化が鉄筋位置まで進行すると、アルカリ性による不動態被膜が破壊され、鉄筋が腐食・膨張してコンクリートのひび割れや剥離を引き起こす。",
+              a: true,
+              exp: "正しい。健全なコンクリートは強アルカリ性で鉄筋表面の不動態被膜を守っていますが、空気中の二酸化炭素等により中性化が進むと鉄筋が錆びて体積膨張し、爆裂や剥離の原因となります。"
+            },
+            {
+              id: "bld_f04",
+              q: "排水トラップの封水深は、破封を防ぐため浅ければ浅いほどよく、基準では5mm以上20mm以下とされている。",
+              a: false,
+              exp: "誤り。排水トラップの封水深は、誘導サイホン作用や蒸発による破封を防ぎつつ排水を阻害しないよう、原則として「50mm以上100mm以下」と定められています。"
+            }
+          ]
         }
-        if (count === 0) {
-          throw new Error('有効な問題が1問も含まれていません。');
-        }
-        return count;
+      ]
+    };
+
+    /**
+     * ============================================================================
+     * 5. Web Audio シンセサイザー（ブラウザ標準合成効果音）
+     * ============================================================================
+     */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
       }
 
-      function parseFlexibleQuizText(rawText) {
-        const trimmed = String(rawText).trim();
-        try {
-          return JSON.parse(trimmed);
-        } catch (_) {
-          const cleaned = trimmed
-            .replace(/^(?:window\.)?QUIZ_DATA\s*=\s*/, '')
-            .replace(/;\s*$/, '');
-          return JSON.parse(cleaned);
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
         }
       }
 
-      function saveBankToCache(fileName, dataObj) {
-        try {
-          localStorage.setItem(
-            GAME_BALANCE.localStorageCacheKey,
-            JSON.stringify({ fileName, data: dataObj })
-          );
-        } catch (_) {
-          // プライベートブラウズ等でlocalStorage無効の場合は無視
+      tone(freq, duration, type = 'triangle', vol = 0.14, delay = 0, slideTo = null) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
         }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
       }
 
-      function loadBankFromCache() {
-        try {
-          const raw = localStorage.getItem(GAME_BALANCE.localStorageCacheKey);
-          if (!raw) return null;
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.data) {
-            validateQuizBank(parsed.data);
-            return parsed;
-          }
-        } catch (_) {
-          // 破損キャッシュは無視
-        }
-        return null;
+      playTap() {
+        this.unlock();
+        this.tone(620, 0.055, 'triangle', 0.11);
       }
 
-      async function autoLoadQuizBank() {
-        // 1. 同ディレクトリの <script src="./questions.js"> が読み込まれていれば最優先で使用
-        if (window.QUIZ_DATA) {
-          try {
-            validateQuizBank(window.QUIZ_DATA);
-            AppState.bank = window.QUIZ_DATA;
-            AppState.loadedSourceLabel = 'questions.js（自動読込）';
-            return true;
-          } catch (e) {
-            console.warn('questions.js の検証エラー:', e);
-          }
-        }
+      playStart() {
+        this.unlock();
+        this.tone(523.25, 0.09, 'triangle', 0.14, 0.00);
+        this.tone(659.25, 0.09, 'triangle', 0.14, 0.08);
+        this.tone(783.99, 0.18, 'triangle', 0.16, 0.16);
+      }
 
-        // 2. 同ディレクトリの ./questions.json を fetch 試行（サーバー環境等）
-        try {
-          const res = await fetch(GAME_BALANCE.jsonFilePath, { cache: 'no-store' });
-          if (res.ok) {
-            const text = await res.text();
-            const parsed = parseFlexibleQuizText(text);
-            validateQuizBank(parsed);
-            AppState.bank = parsed;
-            AppState.loadedSourceLabel = 'questions.json（自動読込）';
-            saveBankToCache('questions.json', parsed);
-            return true;
-          }
-        } catch (_) {
-          // file:// 環境ではステップ3へ進む
-        }
+      playCorrect(combo = 1) {
+        this.unlock();
+        const boost = Math.min(combo - 1, 6) * 28;
+        this.tone(660 + boost, 0.09, 'sine', 0.18, 0.00);
+        this.tone(880 + boost, 0.20, 'triangle', 0.18, 0.08);
+      }
 
-        // 3. 前回読み込んだ questions.json のキャッシュが localStorage にあれば自動復元
-        const cached = loadBankFromCache();
-        if (cached) {
-          AppState.bank = cached.data;
-          AppState.loadedSourceLabel = `${cached.fileName}（前回読込データを自動復元）`;
+      playWrong() {
+        this.unlock();
+        this.tone(210, 0.14, 'sawtooth', 0.13, 0.00, 165);
+        this.tone(165, 0.24, 'sawtooth', 0.13, 0.11, 125);
+      }
+
+      playDangerTick(secLeftInt) {
+        this.unlock();
+        const base = secLeftInt === 1 ? 1080 : (secLeftInt === 2 ? 940 : 820);
+        this.tone(base, 0.065, 'square', 0.09, 0.00);
+        this.tone(base * 1.12, 0.075, 'square', 0.10, 0.09);
+      }
+
+      playFanfare(rarity) {
+        this.unlock();
+        const highTier = ['SSS', 'SS', 'S'].includes(rarity);
+        const notes = highTier
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+          : [440, 554.37, 659.25, 880];
+        notes.forEach((n, idx) => {
+          this.tone(n, idx === notes.length - 1 ? 0.38 : 0.11, 'triangle', 0.15, idx * 0.085);
+        });
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    /**
+     * ============================================================================
+     * 6. グローバル状態管理 ＆ JSON読み込み・解説モーダル制御
+     * ============================================================================
+     */
+    const AppState = {
+      quizData: FALLBACK_QUESTIONS_DATA,
+      dataSourceLabel: '内蔵問題（16問）',
+      selectedSectionId: 'all',
+      lastSessionRecords: [],
+      lastScoreInfo: null
+    };
+
+    async function loadQuestionsJson() {
+      try {
+        const res = await fetch('./questions.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const parsed = await res.json();
+        if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
+          AppState.quizData = parsed;
+          const totalCount = parsed.sections.reduce((acc, s) => acc + (Array.isArray(s.questions) ? s.questions.length : 0), 0);
+          AppState.dataSourceLabel = `questions.json（全${totalCount}問）`;
           return true;
         }
-
-        return false;
+      } catch (err) {
+        const fallbackCount = FALLBACK_QUESTIONS_DATA.sections.reduce((acc, s) => acc + s.questions.length, 0);
+        AppState.dataSourceLabel = `内蔵サンプル（${fallbackCount}問）`;
       }
+      return false;
+    }
 
-      function pickJsonViaDialog(onSuccess) {
-        const input = document.getElementById('hidden-json-input');
-        input.value = '';
-        input.onchange = (ev) => {
-          const file = ev.target.files && ev.target.files[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            try {
-              const parsed = parseFlexibleQuizText(reader.result);
-              validateQuizBank(parsed);
-              AppState.bank = parsed;
-              AppState.loadedSourceLabel = `${file.name}（記憶済・次回から自動起動）`;
-              AppState.selectedSectionId = 'ALL';
-              saveBankToCache(file.name, parsed);
-              onSuccess();
-            } catch (err) {
-              alert('問題ファイルの形式が正しくありません:\n' + err.message);
-            }
-          };
-          reader.readAsText(file, 'utf-8');
+    function openReviewModal() {
+      const modal = document.getElementById('review-modal');
+      const body = document.getElementById('modal-body-content');
+      const records = AppState.lastSessionRecords || [];
+      const correctCount = records.filter(r => r.isCorrect).length;
+
+      let html = `
+        <div class="review-summary-bar">
+          <span>正解数：${correctCount} / ${records.length} 問</span>
+          <span>総合スコア：${AppState.lastScoreInfo ? AppState.lastScoreInfo.totalScore.toLocaleString() : 0} pt</span>
+        </div>
+      `;
+
+      records.forEach(item => {
+        const judgeClass = item.isCorrect ? 'ok' : 'ng';
+        const judgeLabel = item.isCorrect ? '正解' : (item.userAns === null ? '時間切れ' : '不正解');
+        const cardClass = item.isCorrect ? 'review-card' : 'review-card wrong';
+        const userMark = item.userAns === null
+          ? '<span class="ans-mark-x">時間切れ（未回答）</span>'
+          : (item.userAns ? '<span class="ans-mark-o">○（正しい）</span>' : '<span class="ans-mark-x">×（誤り）</span>');
+        const correctMark = item.a
+          ? '<span class="ans-mark-o">○（正しい）</span>'
+          : '<span class="ans-mark-x">×（誤り）</span>';
+
+        html += `
+          <div class="${cardClass}">
+            <div class="review-card-top">
+              <div class="review-q-num">
+                <span class="badge-judge ${judgeClass}">${judgeLabel}</span>
+                <span>第${item.qNum}問</span>
+              </div>
+              <span class="review-qid">ID: ${escapeHtml(item.id || '-')}</span>
+            </div>
+            <div class="review-q-text">${escapeHtml(item.q)}</div>
+            <div class="review-ans-row">
+              <div>あなたの回答：${userMark}</div>
+              <div>正解：${correctMark}</div>
+            </div>
+            <div class="review-exp-text">${escapeHtml(item.exp || '解説データなし')}</div>
+          </div>
+        `;
+      });
+
+      body.innerHTML = html;
+      body.scrollTop = 0;
+      modal.classList.add('active');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    document.getElementById('modal-close-btn').addEventListener('click', () => {
+      sfx.playTap();
+      document.getElementById('review-modal').classList.remove('active');
+    });
+    document.getElementById('review-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'review-modal') {
+        document.getElementById('review-modal').classList.remove('active');
+      }
+    });
+
+    /**
+     * ============================================================================
+     * 7. ネイティブ高解像度（Super-Sampling DPR）＆ レスポンシブ設計ヘルパー
+     *    Phaser 3.80 Canvas の setResolution バグを完全回避するため、
+     *    Canvas 自体を CSSピクセル × DPR の高精細解像度で生成し、全座標・文字をDPR倍で描画します。
+     * ============================================================================
+     */
+    function getRenderDPR() {
+      return Math.min(2.5, Math.max(2.0, window.devicePixelRatio || 2.0));
+    }
+
+    function getViewportRawSize() {
+      const el = document.getElementById('game-container');
+      const cssW = (el && el.clientWidth) ? el.clientWidth : window.innerWidth;
+      const cssH = (el && el.clientHeight) ? el.clientHeight : window.innerHeight;
+      const dpr = getRenderDPR();
+      return {
+        cssW,
+        cssH,
+        dpr,
+        canvasW: Math.round(cssW * dpr),
+        canvasH: Math.round(cssH * dpr)
+      };
+    }
+
+    // 論理CSSピクセル値を高精細Canvasピクセル値に変換するヘルパー
+    function px(val) {
+      return Math.round(val * getRenderDPR());
+    }
+
+    function pxFont(cssPx) {
+      return `${Math.round(cssPx * getRenderDPR())}px`;
+    }
+
+    /**
+     * 高精細テキスト生成ヘルパー
+     * Canvas全体が高解像度化されているため setResolution() 不要でズレ0＆超高精細！
+     */
+    function makeCrispText(scene, x, y, content, cssStyle = {}) {
+      const dpr = getRenderDPR();
+      const fontSizeCss = typeof cssStyle.fontSizeCss === 'number' ? cssStyle.fontSizeCss : 18;
+      const lineSpacingCss = typeof cssStyle.lineSpacingCss === 'number' ? cssStyle.lineSpacingCss : 6;
+
+      const style = {
+        fontFamily: cssStyle.fontFamily || THEME.fontSans,
+        fontSize: `${Math.round(fontSizeCss * dpr)}px`,
+        fontStyle: cssStyle.fontStyle || 'normal',
+        color: cssStyle.color || THEME.inkHex,
+        align: cssStyle.align || 'left',
+        lineSpacing: Math.round(lineSpacingCss * dpr)
+      };
+
+      if (cssStyle.backgroundColor) {
+        style.backgroundColor = cssStyle.backgroundColor;
+      }
+      if (cssStyle.paddingCss) {
+        style.padding = {
+          x: Math.round((cssStyle.paddingCss.x || 0) * dpr),
+          y: Math.round((cssStyle.paddingCss.y || 0) * dpr)
         };
-        input.click();
+      }
+      if (cssStyle.wrapWidthCss) {
+        style.wordWrap = {
+          width: Math.round(cssStyle.wrapWidthCss * dpr),
+          useAdvancedWrap: true
+        };
       }
 
-      function buildQuestionDeck(sectionId) {
-        const sections = AppState.bank.sections;
-        const pool = [];
-        if (sectionId === 'ALL') {
-          sections.forEach(sec => {
-            sec.questions.forEach(item => {
-              pool.push({ ...item, sectionName: sec.name });
-            });
-          });
-        } else {
-          const target = sections.find(s => s.id === sectionId) || sections[0];
-          target.questions.forEach(item => {
-            pool.push({ ...item, sectionName: target.name });
-          });
-        }
+      return scene.add.text(x, y, content, style);
+    }
 
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [pool[i], pool[j]] = [pool[j], pool[i]];
-        }
+    // 指定した最大幅を超える場合に自動でフォントを縮小して枠内に収めるヘルパー
+    function fitTextWidth(textObj, maxWidthCanvasPx, minCssPx = 11) {
+      const dpr = getRenderDPR();
+      let currentPx = parseInt(textObj.style.fontSize, 10) || Math.round(16 * dpr);
+      const minPx = Math.round(minCssPx * dpr);
+      while (textObj.width > maxWidthCanvasPx && currentPx > minPx) {
+        currentPx -= Math.max(1, Math.round(1 * dpr));
+        textObj.setFontSize(currentPx);
+      }
+    }
 
-        const total = GAME_BALANCE.totalQuestions;
-        const deck = [];
-        for (let i = 0; i < total; i++) {
-          deck.push(pool[i % pool.length]);
-        }
-        return deck;
+    /**
+     * スマホでは画面100%を使い切り（外枠余白10px）、
+     * デスクトップでは画面水平中央（sw/2）に最大幅600pxのカラムを厳密算出
+     */
+    function computeLayoutMetrics(scene) {
+      const dpr = getRenderDPR();
+      const sw = scene.scale.width;
+      const sh = scene.scale.height;
+      const cssW = sw / dpr;
+      const cssH = sh / dpr;
+
+      const isCompactMobile = cssW < 600;
+      const isShortScreen = cssH < 640; // 横長ウィンドウや小さなノートPC対策
+
+      const sidePadCss = isCompactMobile ? 10 : 20;
+      const maxColCssW = 600;
+      const colCssW = Math.min(cssW - sidePadCss * 2, maxColCssW);
+
+      const colW = Math.round(colCssW * dpr);
+      const centerX = Math.round(sw / 2);
+      const colX = Math.round(centerX - colW / 2);
+
+      const headerCssH = isCompactMobile ? 46 : (isShortScreen ? 44 : 52);
+      const headerH = Math.round(headerCssH * dpr);
+      const bottomPad = Math.round((isCompactMobile ? 10 : 14) * dpr);
+
+      return {
+        dpr,
+        sw,
+        sh,
+        cssW,
+        cssH,
+        isCompactMobile,
+        isShortScreen,
+        colW,
+        colCssW,
+        colX,
+        centerX,
+        headerH,
+        headerCssH,
+        bottomPad
+      };
+    }
+
+    // 方眼紙背景と上部黒帯ヘッダー（「マンション管理士○×道場」のみ）を描画
+    function drawCommonFrame(scene, m) {
+      const g = scene.add.graphics();
+
+      // クリーム色ベース
+      g.fillStyle(THEME.paper, 1);
+      g.fillRect(0, 0, m.sw, m.sh);
+
+      // 方眼紙グリッド
+      const step = px(22);
+      g.lineStyle(Math.max(1, Math.round(m.dpr * 0.7)), THEME.gridLine, 0.75);
+      for (let x = (m.centerX % step); x < m.sw; x += step) {
+        g.lineBetween(x, m.headerH, x, m.sh);
+      }
+      for (let y = m.headerH + step; y < m.sh; y += step) {
+        g.lineBetween(0, y, m.sw, y);
       }
 
-      /* =========================================================================
-       * 3. ドット絵（ピクセルアート）鉱物テクスチャ生成
-       * ========================================================================= */
-      function ensureMineralTextures(scene, mineral) {
-        const frames = 16;
-        const grid = 24;
-        const scale = 6;
-        const size = grid * scale;
-        const frameKeys = [];
+      // 上部ヘッダー黒帯
+      const accentLineH = px(3);
+      g.fillStyle(THEME.ink, 1);
+      g.fillRect(0, 0, m.sw, m.headerH);
+      g.fillStyle(THEME.teal, 1);
+      g.fillRect(0, m.headerH - accentLineH, m.sw, accentLineH);
 
-        for (let f = 0; f < frames; f++) {
-          const key = `gem_${mineral.id}_${f}`;
-          frameKeys.push(key);
-          if (scene.textures.exists(key)) continue;
-
-          const canvasTex = scene.textures.createCanvas(key, size, size);
-          const ctx = canvasTex.getContext();
-          ctx.imageSmoothingEnabled = false;
-
-          const angle = (f / frames) * Math.PI * 2;
-          const rotSin = Math.sin(angle);
-          const rotCos = Math.cos(angle);
-          const widthFactor = 0.74 + 0.26 * Math.abs(Math.cos(angle * 2));
-          const ridgeShift = rotSin * 3.8;
-          const glintPhase = Math.cos(angle - 0.7);
-
-          const [cHighlight, cLight, cMid, cDark, cOutline] = mineral.colors;
-
-          for (let py = 0; py < grid; py++) {
-            for (let px = 0; px < grid; px++) {
-              const nx = (px - (grid - 1) / 2) / widthFactor;
-              const ny = py - (grid - 1) / 2;
-              let inside = false;
-              let border = false;
-
-              if (mineral.shape === 'octa') {
-                const d = Math.abs(nx) * 1.15 + Math.abs(ny) * 0.95;
-                inside = d <= 9.6;
-                border = inside && d >= 8.3;
-              } else if (mineral.shape === 'emerald') {
-                const ax = Math.abs(nx);
-                const ay = Math.abs(ny);
-                inside = ax <= 7.6 && ay <= 9.6 && (ax + ay) <= 14.2;
-                border = inside && (ax >= 6.5 || ay >= 8.5 || (ax + ay) >= 13.0);
-              } else if (mineral.shape === 'cushion') {
-                const d = Math.pow(Math.abs(nx) / 8.2, 2.4) + Math.pow(Math.abs(ny) / 9.2, 2.4);
-                inside = d <= 1.0;
-                border = inside && d >= 0.76;
-              } else if (mineral.shape === 'cabochon') {
-                const d = (nx * nx) / (8.0 * 8.0) + (ny * ny) / (9.2 * 9.2);
-                inside = d <= 1.0;
-                border = inside && d >= 0.80;
-              } else if (mineral.shape === 'prism') {
-                const ax = Math.abs(nx);
-                const ay = Math.abs(ny);
-                inside = ax <= 6.6 && (ay + ax * 0.55) <= 10.5;
-                border = inside && (ax >= 5.5 || (ay + ax * 0.55) >= 9.3);
-              } else if (mineral.shape === 'cluster') {
-                const c1 = Math.abs(nx) <= 3.1 && ny >= -9.5 && ny <= 8.5 && (Math.abs(nx) + Math.max(0, -ny - 5.5)) <= 4.2;
-                const c2 = Math.abs(nx + 4.2) <= 2.5 && ny >= -4.5 && ny <= 8.5 && (Math.abs(nx + 4.2) + Math.max(0, -ny - 1.5)) <= 3.4;
-                const c3 = Math.abs(nx - 4.2) <= 2.5 && ny >= -3.5 && ny <= 8.5 && (Math.abs(nx - 4.2) + Math.max(0, -ny - 0.5)) <= 3.4;
-                inside = c1 || c2 || c3;
-                if (inside) {
-                  const edgeY = ny >= 7.4 || ny <= -8.4;
-                  const edgeX = Math.abs(nx) >= 5.8 || (Math.abs(Math.abs(nx) - 3.0) < 0.6 && ny < 4);
-                  border = edgeY || edgeX;
-                }
-              } else {
-                const skewY = ny + nx * rotSin * 0.22;
-                const ax = Math.abs(nx);
-                const ay = Math.abs(skewY);
-                inside = ax <= 7.8 && ay <= 7.8;
-                border = inside && (ax >= 6.6 || ay >= 6.6);
-              }
-
-              if (!inside) continue;
-
-              let fill = cMid;
-              if (border) {
-                fill = cOutline;
-              } else {
-                const facetLine = nx - ridgeShift * 0.65;
-                const upperFacet = ny < -2.2 + rotCos * 1.2;
-                const lowerFacet = ny > 3.2;
-                const innerTable = Math.abs(nx) < 3.6 && Math.abs(ny) < 4.2;
-
-                if (mineral.id === 'opal') {
-                  const play = Math.sin(px * 1.3 + angle * 2) + Math.cos(py * 1.1 - angle * 2);
-                  if (play > 1.1) fill = '#ffadad';
-                  else if (play > 0.3) fill = '#a0e7e5';
-                  else if (play > -0.5) fill = '#b4f8c8';
-                  else fill = '#f8fafc';
-                } else if (mineral.id === 'alexandrite') {
-                  const shiftToPurple = rotSin > 0;
-                  if (innerTable) fill = shiftToPurple ? '#d946ef' : '#34d399';
-                  else if (facetLine < 0) fill = shiftToPurple ? '#a21caf' : '#10b981';
-                  else fill = shiftToPurple ? '#581c87' : '#065f46';
-                } else if (mineral.id === 'lapis' && ((px * 7 + py * 13 + f) % 19 === 0)) {
-                  fill = '#facc15';
-                } else {
-                  if (upperFacet && facetLine < 1.5) fill = cLight;
-                  else if (lowerFacet && facetLine > -0.5) fill = cDark;
-                  else if (innerTable) fill = glintPhase > 0.2 ? cLight : cMid;
-                  else fill = facetLine < 0 ? cLight : cDark;
-                }
-
-                const specX = -2.2 + rotSin * 2.5;
-                const specY = -3.2 + rotCos * 1.0;
-                if (Math.abs(nx - specX) <= 1.25 && Math.abs(ny - specY) <= 1.25) {
-                  fill = cHighlight;
-                }
-                if (mineral.shape !== 'cabochon' && Math.abs(Math.abs(nx) - 3.8) < 0.48 && Math.abs(ny) < 4.8 && glintPhase > -0.2) {
-                  fill = cHighlight;
-                }
-              }
-
-              ctx.fillStyle = fill;
-              ctx.fillRect(px * scale, py * scale, scale, scale);
-            }
-          }
-          canvasTex.refresh();
-        }
-
-        if (!scene.textures.exists('pixel_star')) {
-          const starCanvas = scene.textures.createCanvas('pixel_star', 18, 18);
-          const sctx = starCanvas.getContext();
-          sctx.fillStyle = '#ffffff';
-          sctx.fillRect(6, 0, 6, 18);
-          sctx.fillRect(0, 6, 18, 6);
-          starCanvas.refresh();
-        }
-
-        return frameKeys;
-      }
-
-      /* =========================================================================
-       * 4. 共通UI部品ヘルパー
-       * ========================================================================= */
-      function drawPaperBackground(scene) {
-        const { width, height } = scene.scale;
-        const g = scene.add.graphics();
-
-        g.fillStyle(0xf4f1ea, 1);
-        g.fillRect(0, 0, width, height);
-
-        g.lineStyle(1, 0xe2dccd, 1);
-        const step = 28;
-        for (let x = 0; x <= width; x += step) {
-          g.lineBetween(x, 0, x, height);
-        }
-        for (let y = 0; y <= height; y += step) {
-          g.lineBetween(0, y, width, y);
-        }
-
-        g.lineStyle(4, 0x2b302c, 1);
-        g.strokeRect(12, 12, width - 24, height - 24);
-        g.lineStyle(1, 0x2b302c, 1);
-        g.strokeRect(18, 18, width - 36, height - 36);
-        return g;
-      }
-
-      function drawBlackHeader(scene) {
-        const { width } = scene.scale;
-        scene.add.rectangle(width / 2, 58, width - 64, 54, 0x1f2421);
-        addSharpText(scene, width / 2, 58, GAME_BALANCE.headerTitle, {
-          fontSize: '23px',
+      // タイトル表記（仕様通り「マンション管理士○×道場」のみ・完全水平中央）
+      const titleCssSize = m.isCompactMobile ? 18 : (m.isShortScreen ? 18 : 20);
+      const headerTitle = makeCrispText(
+        scene,
+        m.centerX,
+        Math.round((m.headerH - accentLineH) / 2),
+        'マンション管理士○×道場',
+        {
+          fontFamily: THEME.fontSerif,
+          fontSizeCss: titleCssSize,
           fontStyle: 'bold',
-          color: '#f7f4ed'
-        }).setOrigin(0.5);
-      }
+          color: '#f4f1ea'
+        }
+      ).setOrigin(0.5, 0.5);
 
-      function createInkButton(scene, x, y, w, h, label, subLabel, fillHex, textHex, onClick) {
-        const container = scene.add.container(x, y);
+      return { bgGraphics: g, headerTitle };
+    }
 
-        const shadow = scene.add.rectangle(4, 4, w, h, 0x1f2421, 1);
-        const bg = scene.add.rectangle(0, 0, w, h, fillHex, 1).setStrokeStyle(3, 0x1f2421);
+    // 和モダン立体ボタン生成ヘルパー（すべての寸法はCanvasピクセル、フォント指定はCSSピクセル基準）
+    function createStyledButton(scene, x, y, w, h, options) {
+      const {
+        label,
+        subLabel = '',
+        fillColor = THEME.teal,
+        shadowColor = THEME.tealDark,
+        textColor = '#ffffff',
+        fontSizeCss = 18,
+        subFontSizeCss = 12,
+        radiusCss = 7,
+        borderColor = THEME.ink,
+        onClick
+      } = options;
 
-        const mainTxt = addSharpText(scene, 0, subLabel ? -8 : 0, label, {
-          fontSize: subLabel ? '20px' : '19px',
+      const container = scene.add.container(x, y);
+      const shadowOffset = px(3.5);
+      const pressShift = px(2.5);
+      const radius = px(radiusCss);
+      const borderW = px(2);
+
+      const bg = scene.add.graphics();
+      const drawState = (pressed) => {
+        bg.clear();
+        const dy = pressed ? pressShift : 0;
+        if (!pressed) {
+          bg.fillStyle(shadowColor, 1);
+          bg.fillRoundedRect(-w / 2, -h / 2 + shadowOffset, w, h, radius);
+        }
+        bg.fillStyle(fillColor, 1);
+        bg.fillRoundedRect(-w / 2, -h / 2 + dy, w, h, radius);
+        bg.lineStyle(borderW, borderColor, 1);
+        bg.strokeRoundedRect(-w / 2, -h / 2 + dy, w, h, radius);
+      };
+      drawState(false);
+      container.add(bg);
+
+      const maxInnerW = w - px(24);
+
+      if (subLabel) {
+        const mainY = -Math.round(h * 0.14);
+        const subY = Math.round(h * 0.24);
+
+        const mainT = makeCrispText(scene, 0, mainY, label, {
+          fontSizeCss,
           fontStyle: 'bold',
-          color: textHex
-        }).setOrigin(0.5);
+          color: textColor,
+          align: 'center'
+        }).setOrigin(0.5, 0.5);
+        fitTextWidth(mainT, maxInnerW, 12);
 
-        container.add([shadow, bg, mainTxt]);
+        const subT = makeCrispText(scene, 0, subY, subLabel, {
+          fontSizeCss: subFontSizeCss,
+          color: textColor,
+          align: 'center'
+        }).setOrigin(0.5, 0.5).setAlpha(0.92);
+        fitTextWidth(subT, maxInnerW, 10);
 
-        if (subLabel) {
-          const subTxt = addSharpText(scene, 0, 15, subLabel, {
-            fontSize: '12px',
-            fontStyle: 'bold',
-            color: textHex
-          }).setOrigin(0.5).setAlpha(0.92);
-          container.add(subTxt);
-        }
+        container.add([mainT, subT]);
+        container.mainText = mainT;
+        container.subText = subT;
+      } else {
+        const mainT = makeCrispText(scene, 0, 0, label, {
+          fontSizeCss,
+          fontStyle: 'bold',
+          color: textColor,
+          align: 'center'
+        }).setOrigin(0.5, 0.5);
+        fitTextWidth(mainT, maxInnerW, 12);
 
-        bg.setInteractive({ useHandCursor: true });
-        bg.on('pointerover', () => {
-          bg.setPosition(-1, -1);
-          mainTxt.y = (subLabel ? -8 : 0) - 1;
-        });
-        bg.on('pointerout', () => {
-          bg.setPosition(0, 0);
-          mainTxt.y = subLabel ? -8 : 0;
-        });
-        bg.on('pointerdown', () => {
-          bg.setPosition(2, 2);
-          sfx.playClick();
-          onClick();
-        });
-
-        container.bgRect = bg;
-        container.mainTxt = mainTxt;
-        return container;
+        container.add(mainT);
+        container.mainText = mainT;
       }
 
-      /* =========================================================================
-       * 5. BootScene（自動読込 ＆ 初回のみのファイル記憶ガイド）
-       * ========================================================================= */
-      class BootScene extends Phaser.Scene {
-        constructor() {
-          super({ key: 'BootScene' });
-        }
+      const hitZone = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+      container.add(hitZone);
 
-        create() {
-          const { width, height } = this.scale;
-          drawPaperBackground(this);
-          drawBlackHeader(this);
+      let isDown = false;
+      hitZone.on('pointerdown', () => {
+        isDown = true;
+        drawState(true);
+        container.list.forEach(ch => {
+          if (ch !== bg && ch !== hitZone) ch.y += pressShift;
+        });
+      });
 
-          this.loadingMsg = addSharpText(this, width / 2, height / 2 - 20, '問題データを読み込んでいます...', {
-            fontSize: '18px',
-            fontStyle: 'bold',
-            color: '#1f2421'
-          }).setOrigin(0.5);
+      const release = (trigger) => {
+        if (!isDown) return;
+        isDown = false;
+        drawState(false);
+        container.list.forEach(ch => {
+          if (ch !== bg && ch !== hitZone) ch.y -= pressShift;
+        });
+        if (trigger && onClick) onClick();
+      };
 
-          autoLoadQuizBank().then((ok) => {
-            if (ok && AppState.bank) {
-              this.scene.start('TitleScene');
+      hitZone.on('pointerup', () => release(true));
+      hitZone.on('pointerout', () => release(false));
+
+      return container;
+    }
+
+    /**
+     * ============================================================================
+     * 8. ドット絵鉱物プロシージャル生成エンジン（24×24グリッド拡大ピクセルアート）
+     * ============================================================================
+     */
+    function generateMineralPixelCanvas(mineral, phaseAngle = 0) {
+      const gridSize = 24;
+      const scale = 8; // 192x192 crisp pixel art
+      const cvs = document.createElement('canvas');
+      cvs.width = gridSize * scale;
+      cvs.height = gridSize * scale;
+      const ctx = cvs.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      const c = mineral.colors;
+      const lightShift = Math.sin(phaseAngle) * 3.2;
+
+      const setPx = (gx, gy, hex) => {
+        if (gx < 0 || gx >= gridSize || gy < 0 || gy >= gridSize) return;
+        ctx.fillStyle = hex;
+        ctx.fillRect(gx * scale, gy * scale, scale, scale);
+      };
+
+      const inShape = (x, y) => {
+        const cx = 11.5;
+        const cy = 11.5;
+        const dx = x - cx;
+        const dy = y - cy;
+
+        switch (mineral.shape) {
+          case 'brilliant': {
+            if (y < 4 || y > 20) return false;
+            if (y <= 9) {
+              const halfW = 4.5 + (y - 4) * 1.15;
+              return Math.abs(dx) <= halfW;
             } else {
-              this.showFirstTimePicker();
+              const halfW = 10.2 * (1 - (y - 9) / 11.5);
+              return Math.abs(dx) <= halfW;
             }
-          });
+          }
+          case 'hexPrism': {
+            if (y < 2 || y > 21) return false;
+            if (y <= 6) {
+              return Math.abs(dx) <= (y - 1.5) * 1.45;
+            } else if (y >= 17) {
+              return Math.abs(dx) <= (21.5 - y) * 1.45;
+            }
+            return Math.abs(dx) <= 6.5;
+          }
+          case 'octahedron': {
+            return (Math.abs(dx) * 1.18 + Math.abs(dy) * 0.95) <= 9.6;
+          }
+          case 'cluster': {
+            const c1 = (y >= 3 && y <= 19) && Math.abs(dx) <= (y < 7 ? (y - 2) * 0.95 : 4.2);
+            const c2 = (y >= 7 && y <= 20) && Math.abs(dx + 4.8 + (y - 14) * 0.22) <= (y < 10 ? (y - 6) * 0.85 : 3.1);
+            const c3 = (y >= 6 && y <= 20) && Math.abs(dx - 4.8 - (y - 14) * 0.22) <= (y < 9 ? (y - 5) * 0.85 : 3.2);
+            const base = (y >= 17 && y <= 20 && Math.abs(dx) <= 8.2);
+            return c1 || c2 || c3 || base;
+          }
+          case 'cabochon': {
+            return ((dx * dx) / 72 + (dy * dy) / 92) <= 1.0;
+          }
+          case 'banded':
+          default: {
+            return (Math.abs(dx) * 0.92 + Math.abs(dy) * 0.96 + Math.sin(x * 0.7 + y * 0.5) * 1.1) <= 9.4;
+          }
         }
+      };
 
-        showFirstTimePicker() {
-          const { width, height } = this.scale;
-          this.loadingMsg.destroy();
+      const mask = Array.from({ length: gridSize }, (_, y) =>
+        Array.from({ length: gridSize }, (_, x) => inShape(x, y))
+      );
 
-          this.add.rectangle(width / 2, height / 2 - 30, width - 72, 260, 0xfbf9f4)
-            .setStrokeStyle(3, 0x1f2421);
+      for (let y = 0; y < gridSize; y++) {
+        for (let x = 0; x < gridSize; x++) {
+          if (!mask[y][x]) continue;
 
-          addSharpText(this, width / 2, height / 2 - 122, '初回セットアップ（問題データの読込）', {
-            fontSize: '20px',
-            fontStyle: 'bold',
-            color: '#c83e2b'
-          }).setOrigin(0.5);
+          const isEdge =
+            x === 0 || x === gridSize - 1 || y === 0 || y === gridSize - 1 ||
+            !mask[y - 1][x] || !mask[y + 1][x] || !mask[y][x - 1] || !mask[y][x + 1];
 
-          addSharpText(
-            this,
-            width / 2,
-            height / 2 - 32,
-            '【方法A】下のボタンから「questions.json」を1回選択してください。\n' +
-            'ブラウザに記憶されるため、次回からはダブルクリックだけで即起動します。\n\n' +
-            '【方法B】同じフォルダに「questions.js」（先頭に window.QUIZ_DATA = \n' +
-            'を付けた形式）を置くと、初回から選択不要で毎回自動読込されます。',
-            {
-              fontSize: '14px',
-              lineSpacing: 8,
-              align: 'left',
-              color: '#1f2421'
-            }
-          ).setOrigin(0.5);
+          if (isEdge) {
+            setPx(x, y, c[4]);
+            continue;
+          }
 
-          createInkButton(
-            this,
-            width / 2,
-            height / 2 + 150,
-            width - 92,
-            64,
-            'questions.json を選択して開始（記憶する）',
-            '2回目以降はファイル選択なしで自動的にタイトル画面が開きます',
-            0x1d5c63,
-            '#ffffff',
-            () => {
-              pickJsonViaDialog(() => {
-                this.scene.start('TitleScene');
-              });
-            }
-          );
+          const dx = x - (10.5 + lightShift);
+          const dy = y - 9.5;
+
+          let colorIdx = 2;
+          if (mineral.shape === 'banded') {
+            const wave = Math.floor((x * 0.65 + y * 0.85 + Math.sin(x * 0.6) * 1.6)) % 4;
+            colorIdx = Math.max(0, Math.min(3, wave));
+          } else if (mineral.id === 'opal') {
+            const patch = (x * 7 + y * 13 + Math.floor(lightShift * 2)) % 9;
+            colorIdx = patch === 0 ? 0 : (patch < 4 ? 1 : (patch < 7 ? 2 : 3));
+          } else if (mineral.id === 'lapis' && ((x * 11 + y * 17) % 16 === 0)) {
+            colorIdx = 0;
+          } else {
+            const facetVal = dx * 0.85 + dy * 0.75;
+            if (facetVal < -4.2) colorIdx = 0;
+            else if (facetVal < -0.6) colorIdx = 1;
+            else if (facetVal < 3.8) colorIdx = 2;
+            else colorIdx = 3;
+
+            if (mineral.shape === 'brilliant' && y === 9 && x % 2 === 0) colorIdx = 0;
+            if (mineral.shape === 'octahedron' && (x === 11 || y === 11)) colorIdx = Math.max(0, colorIdx - 1);
+          }
+
+          setPx(x, y, c[colorIdx]);
         }
       }
 
-      /* =========================================================================
-       * 6. TitleScene（単元選択・ルール表示）
-       * ========================================================================= */
-      class TitleScene extends Phaser.Scene {
-        constructor() {
-          super({ key: 'TitleScene' });
+      const hx = Math.round(9 + lightShift * 0.45);
+      setPx(hx, 7, '#ffffff');
+      setPx(hx - 1, 7, '#ffffff');
+      setPx(hx, 8, '#ffffff');
+
+      return cvs;
+    }
+
+    /**
+     * ============================================================================
+     * 9. スコア計算 ＆ 25種鉱物抽選・問題シャッフル抽出ロジック
+     * ============================================================================
+     */
+    function drawMineralByScore(totalScore) {
+      const tier = GAME_BALANCE.rarityTiers.find(t => totalScore >= t.minScore)
+        || GAME_BALANCE.rarityTiers[GAME_BALANCE.rarityTiers.length - 1];
+
+      const entries = Object.entries(tier.weights).filter(([, w]) => w > 0);
+      const totalWeight = entries.reduce((sum, [, w]) => sum + w, 0);
+      let roll = Math.random() * totalWeight;
+      let chosenRarity = entries[entries.length - 1][0];
+
+      for (const [rarity, weight] of entries) {
+        if (roll < weight) {
+          chosenRarity = rarity;
+          break;
         }
+        roll -= weight;
+      }
 
-        create() {
-          const { width, height } = this.scale;
-          drawPaperBackground(this);
-          drawBlackHeader(this);
+      const pool = MINERALS_25.filter(m => m.rarity === chosenRarity);
+      return pool[Math.floor(Math.random() * pool.length)] || MINERALS_25[0];
+    }
 
-          const infoBoxY = 148;
-          this.add.rectangle(width / 2, infoBoxY, width - 72, 86, 0xfbf9f4)
-            .setStrokeStyle(2, 0x2b302c);
-          addSharpText(
-            this,
-            width / 2,
-            infoBoxY,
-            `・全${GAME_BALANCE.totalQuestions}問の○×演習（制限時間は1問${GAME_BALANCE.timeLimitSec}秒／時間切れは不正解）\n` +
-            `・各問回答直後は次問へ進み、${GAME_BALANCE.totalQuestions}問終了後に正誤と解説を一覧表示\n` +
-            `・正解数・回答時間・連続正解ボーナスから得点を算出し、25種の鉱物を鑑定`,
-            {
-              fontSize: '14px',
-              lineSpacing: 6,
-              color: '#262b28'
-            }
-          ).setOrigin(0.5);
-
-          addSharpText(this, 42, 214, '■ 出題単元を選択してください', {
-            fontSize: '16px',
-            fontStyle: 'bold',
-            color: '#1f2421'
-          });
-
-          this.sectionButtons = [];
-          const options = [
-            { id: 'ALL', name: '総合演習（全単元からランダム出題）', count: this.getTotalCount() }
-          ];
-          AppState.bank.sections.forEach(sec => {
-            options.push({
-              id: sec.id,
-              name: sec.name,
-              count: sec.questions.length
-            });
-          });
-
-          const startY = 268;
-          const rowGap = 58;
-          options.slice(0, 6).forEach((opt, idx) => {
-            const y = startY + idx * rowGap;
-            const btn = this.createSectionRow(width / 2, y, width - 76, 46, opt);
-            this.sectionButtons.push(btn);
-          });
-          this.refreshSectionHighlight();
-
-          const loadedLabel = `問題データ: ${AppState.loadedSourceLabel}（全${this.getTotalCount()}問）`;
-          addSharpText(this, width / 2, height - 156, loadedLabel, {
-            fontSize: '13px',
-            fontStyle: 'bold',
-            color: '#1d5c63'
-          }).setOrigin(0.5);
-
-          createInkButton(
-            this,
-            width / 2,
-            height - 102,
-            width - 76,
-            62,
-            `演習スタート（全${GAME_BALANCE.totalQuestions}問）`,
-            'クリック / タップ / 左右矢印キー対応',
-            0xc83e2b,
-            '#ffffff',
-            () => {
-              this.scene.start('QuizScene');
-            }
-          );
-
-          const subBtnW = (width - 92) / 2;
-          createInkButton(
-            this,
-            38 + subBtnW / 2,
-            height - 42,
-            subBtnW,
-            38,
-            'JSON再読込・差替',
-            null,
-            0xeae4d7,
-            '#1f2421',
-            () => {
-              pickJsonViaDialog(() => this.scene.restart());
-            }
-          );
-
-          this.muteBtn = createInkButton(
-            this,
-            width - 38 - subBtnW / 2,
-            height - 42,
-            subBtnW,
-            38,
-            sfx.muted ? '効果音: OFF' : '効果音: ON',
-            null,
-            0xeae4d7,
-            '#1f2421',
-            () => {
-              sfx.muted = !sfx.muted;
-              this.muteBtn.mainTxt.setText(sfx.muted ? '効果音: OFF' : '効果音: ON');
-            }
-          );
-        }
-
-        getTotalCount() {
-          return AppState.bank.sections.reduce((acc, s) => acc + s.questions.length, 0);
-        }
-
-        createSectionRow(x, y, w, h, opt) {
-          const c = this.add.container(x, y);
-          const rect = this.add.rectangle(0, 0, w, h, 0xfbf9f4).setStrokeStyle(2, 0x2b302c);
-          const mark = addSharpText(this, -w / 2 + 18, 0, '○', {
-            fontSize: '18px',
-            fontStyle: 'bold',
-            color: '#1f2421'
-          }).setOrigin(0, 0.5);
-
-          const title = addSharpText(this, -w / 2 + 46, 0, opt.name, {
-            fontSize: '16px',
-            fontStyle: 'bold',
-            color: '#1f2421'
-          }).setOrigin(0, 0.5);
-
-          const countBadge = addSharpText(this, w / 2 - 16, 0, `収録 ${opt.count}問`, {
-            fontSize: '13px',
-            fontStyle: 'bold',
-            color: '#545b56'
-          }).setOrigin(1, 0.5);
-
-          c.add([rect, mark, title, countBadge]);
-          c.optId = opt.id;
-          c.rect = rect;
-          c.mark = mark;
-          c.title = title;
-          c.countBadge = countBadge;
-
-          rect.setInteractive({ useHandCursor: true });
-          rect.on('pointerdown', () => {
-            sfx.playClick();
-            AppState.selectedSectionId = opt.id;
-            this.refreshSectionHighlight();
-          });
-          return c;
-        }
-
-        refreshSectionHighlight() {
-          const validIds = ['ALL', ...AppState.bank.sections.map(s => s.id)];
-          if (!validIds.includes(AppState.selectedSectionId)) {
-            AppState.selectedSectionId = 'ALL';
+    function pickSessionQuestions(sectionId) {
+      const sections = AppState.quizData.sections || [];
+      let pool = [];
+      if (sectionId === 'all') {
+        sections.forEach(sec => {
+          if (Array.isArray(sec.questions)) {
+            sec.questions.forEach(q => pool.push({ ...q, sectionName: sec.name }));
           }
-          this.sectionButtons.forEach(btn => {
-            const active = btn.optId === AppState.selectedSectionId;
-            btn.rect.setFillStyle(active ? 0x1d5c63 : 0xfbf9f4);
-            btn.rect.setStrokeStyle(active ? 3 : 2, 0x2b302c);
-            btn.mark.setText(active ? '●' : '○');
-            btn.mark.setColor(active ? '#f9d67a' : '#545b56');
-            btn.title.setColor(active ? '#ffffff' : '#1f2421');
-            btn.countBadge.setColor(active ? '#e2f1f2' : '#545b56');
-          });
+        });
+      } else {
+        const target = sections.find(s => s.id === sectionId);
+        if (target && Array.isArray(target.questions)) {
+          pool = target.questions.map(q => ({ ...q, sectionName: target.name }));
         }
       }
 
-      /* =========================================================================
-       * 7. QuizScene（タイマーゲージ・危険時演出・ランダム正誤エフェクト）
-       * ========================================================================= */
-      class QuizScene extends Phaser.Scene {
-        constructor() {
-          super({ key: 'QuizScene' });
-        }
+      if (pool.length === 0) {
+        FALLBACK_QUESTIONS_DATA.sections.forEach(sec => {
+          sec.questions.forEach(q => pool.push({ ...q, sectionName: sec.name }));
+        });
+      }
 
-        create() {
-          const { width, height } = this.scale;
-          drawPaperBackground(this);
-          drawBlackHeader(this);
+      const shuffled = [...pool];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
 
-          this.deck = buildQuestionDeck(AppState.selectedSectionId);
-          this.qIndex = 0;
-          this.score = 0;
-          this.combo = 0;
-          this.maxCombo = 0;
-          this.correctCount = 0;
-          this.totalAnswerTime = 0;
-          this.history = [];
-          this.answering = false;
-          this.remaining = GAME_BALANCE.timeLimitSec;
-          this.lastWholeSec = Math.ceil(GAME_BALANCE.timeLimitSec);
+      const needed = GAME_BALANCE.totalQuestions;
+      const selected = [];
+      for (let i = 0; i < needed; i++) {
+        selected.push(shuffled[i % shuffled.length]);
+      }
+      return selected;
+    }
 
-          if (!this.textures.exists('pixel_star')) {
-            const starCanvas = this.textures.createCanvas('pixel_star', 16, 16);
-            const sctx = starCanvas.getContext();
-            sctx.fillStyle = '#ffffff';
-            sctx.fillRect(5, 0, 6, 16);
-            sctx.fillRect(0, 5, 16, 6);
-            starCanvas.refresh();
-          }
+    /**
+     * ============================================================================
+     * 10. Scene 1: タイトル＆出題モード選択画面（TitleScene）
+     * ============================================================================
+     */
+    class TitleScene extends Phaser.Scene {
+      constructor() {
+        super('TitleScene');
+      }
 
-          this.dangerFrame = this.add.graphics();
-          this.dangerFrame.lineStyle(16, 0xd90429, 1);
-          this.dangerFrame.strokeRect(8, 8, width - 16, height - 16);
-          this.dangerFrame.setAlpha(0).setDepth(30);
+      create() {
+        this.buildUI();
+        this.scale.on('resize', this.handleResize, this);
+        this.events.once('shutdown', () => {
+          this.scale.off('resize', this.handleResize, this);
+        });
+      }
 
-          this.add.rectangle(width / 2, 104, width - 64, 34, 0xeae4d7)
-            .setStrokeStyle(2, 0x2b302c);
+      handleResize() {
+        this.children.removeAll(true);
+        this.buildUI();
+      }
 
-          this.progressText = addSharpText(this, 46, 104, `第 1 / ${GAME_BALANCE.totalQuestions} 問`, {
-            fontSize: '16px',
-            fontStyle: 'bold',
-            color: '#1f2421'
-          }).setOrigin(0, 0.5);
+      buildUI() {
+        const m = computeLayoutMetrics(this);
+        drawCommonFrame(this, m);
 
-          this.comboText = addSharpText(this, width / 2, 104, '', {
-            fontSize: '15px',
-            fontStyle: 'bold',
-            color: '#c83e2b'
-          }).setOrigin(0.5);
+        const topGap = px(m.isShortScreen ? 8 : 14);
+        const topAreaY = m.headerH + topGap;
+        const footerH = px(26);
+        const availH = m.sh - topAreaY - m.bottomPad - footerH;
 
-          this.scoreText = addSharpText(this, width - 46, 104, 'SCORE: 0', {
-            fontSize: '16px',
-            fontStyle: 'bold',
-            color: '#1f2421'
-          }).setOrigin(1, 0.5);
+        // 道場案内カード（画面縦幅に応じて美しく収まるよう比率計算）
+        const heroH = Math.min(px(124), Math.max(px(78), Math.floor(availH * 0.22)));
+        const heroCenterY = topAreaY + Math.floor(heroH / 2);
 
-          this.gaugeBaseX = width / 2;
-          this.gaugeBaseY = 148;
-          this.gaugeWidth = width - 150;
-          this.gaugeContainer = this.add.container(this.gaugeBaseX, this.gaugeBaseY);
+        const cardG = this.add.graphics();
+        cardG.fillStyle(THEME.card, 1);
+        cardG.fillRoundedRect(m.colX, topAreaY, m.colW, heroH, px(8));
+        cardG.lineStyle(px(2), THEME.ink, 1);
+        cardG.strokeRoundedRect(m.colX, topAreaY, m.colW, heroH, px(8));
+        cardG.lineStyle(Math.max(1, Math.round(m.dpr)), THEME.border, 1);
+        cardG.strokeRoundedRect(m.colX + px(5), topAreaY + px(5), m.colW - px(10), heroH - px(10), px(5));
 
-          const gaugeBg = this.add.rectangle(26, 0, this.gaugeWidth, 26, 0x2b302c)
-            .setStrokeStyle(3, 0x1f2421);
-          this.gaugeBar = this.add.graphics();
-          this.timeLabel = addSharpText(this, -width / 2 + 38, 0, `${GAME_BALANCE.timeLimitSec.toFixed(1)}s`, {
-            fontSize: '19px',
-            fontStyle: 'bold',
-            color: '#1f2421'
-          }).setOrigin(0, 0.5);
+        const heroInnerMaxW = m.colW - px(28);
 
-          this.urgentBadge = addSharpText(this, 26, 0, '急げ！ TIME DANGER!', {
-            fontSize: '13px',
-            fontStyle: 'bold',
-            color: '#ffffff'
-          }).setOrigin(0.5).setAlpha(0);
+        const t1 = makeCrispText(this, m.centerX, heroCenterY - Math.round(heroH * 0.27), '実戦即答トレーニング・全12問勝負', {
+          fontSizeCss: m.isShortScreen ? 12 : 13.5,
+          fontStyle: 'bold',
+          color: THEME.tealHex,
+          align: 'center'
+        }).setOrigin(0.5, 0.5);
+        fitTextWidth(t1, heroInnerMaxW, 10);
 
-          this.gaugeContainer.add([gaugeBg, this.gaugeBar, this.timeLabel, this.urgentBadge]);
+        const t2 = makeCrispText(this, m.centerX, heroCenterY + px(1), '制限時間12秒 × 12問連続出題', {
+          fontFamily: THEME.fontSerif,
+          fontSizeCss: m.isCompactMobile ? 20 : (m.isShortScreen ? 19 : 23),
+          fontStyle: 'bold',
+          color: THEME.inkHex,
+          align: 'center'
+        }).setOrigin(0.5, 0.5);
+        fitTextWidth(t2, heroInnerMaxW, 14);
 
-          this.sectionTagBg = this.add.rectangle(width / 2, 192, 290, 28, 0xeae4d7)
-            .setStrokeStyle(2, 0x2b302c);
-          this.sectionTagText = addSharpText(this, width / 2, 192, '', {
-            fontSize: '14px',
-            fontStyle: 'bold',
-            color: '#1f2421'
-          }).setOrigin(0.5);
+        const t3 = makeCrispText(this, m.centerX, heroCenterY + Math.round(heroH * 0.29), '正解スピードと連続コンボで「全25種の鉱物」を鑑定！', {
+          fontSizeCss: m.isShortScreen ? 11.5 : 12.5,
+          color: THEME.mutedHex,
+          align: 'center'
+        }).setOrigin(0.5, 0.5);
+        fitTextWidth(t3, heroInnerMaxW, 10);
 
-          const cardY = 356;
-          const cardH = 278;
-          this.cardShadow = this.add.rectangle(width / 2 + 5, cardY + 5, width - 68, cardH, 0x2b302c);
-          this.cardBg = this.add.rectangle(width / 2, cardY, width - 68, cardH, 0xfbf9f4)
-            .setStrokeStyle(3, 0x1f2421);
+        // ボタン群の縦幅配分（どんな画面高さでも重ならず収まる計算）
+        const afterHeroGap = px(m.isShortScreen ? 8 : 14);
+        const buttonsTop = topAreaY + heroH + afterHeroGap;
+        const buttonsAvailH = Math.max(px(210), m.sh - buttonsTop - m.bottomPad - footerH);
 
-          this.questionText = addSharpText(this, width / 2, cardY, '', {
-            fontSize: '22px',
-            fontStyle: 'bold',
-            color: '#1f2421',
-            lineSpacing: 11,
-            wordWrap: { width: width - 120, useAdvancedWrap: true }
-          }).setOrigin(0.5);
+        const sectionLabelSpace = px(m.isShortScreen ? 20 : 26);
+        const btnGap = px(m.isShortScreen ? 6 : 9);
+        const usableFor5Btns = buttonsAvailH - sectionLabelSpace - btnGap * 4;
 
-          const btnY = 590;
-          const btnW = (width - 96) / 2;
-          const btnH = 124;
+        const allBtnH = Math.min(px(74), Math.max(px(46), Math.floor(usableFor5Btns * 0.27)));
+        const secBtnH = Math.min(px(58), Math.max(px(36), Math.floor((usableFor5Btns - allBtnH) / 4)));
 
-          this.btnMaru = this.createAnswerButton(
-            38 + btnW / 2,
-            btnY,
-            btnW,
-            btnH,
-            '○',
-            '正しい (O / ←)',
-            0x1d5c63,
-            () => this.submitAnswer(true, false)
-          );
+        const sections = AppState.quizData.sections || [];
+        const totalAllCount = sections.reduce((sum, s) => sum + (Array.isArray(s.questions) ? s.questions.length : 0), 0);
 
-          this.btnBatsu = this.createAnswerButton(
-            width - 38 - btnW / 2,
-            btnY,
-            btnW,
-            btnH,
-            '×',
-            '誤り (X / →)',
-            0xc83e2b,
-            () => this.submitAnswer(false, false)
-          );
+        // 1. 総合演習ボタン
+        let curY = buttonsTop + Math.floor(allBtnH / 2);
+        createStyledButton(this, m.centerX, curY, m.colW, allBtnH, {
+          label: '総合演習（全単元ランダム）',
+          subLabel: `全4分野からランダム12問出題（収録：${totalAllCount}問）`,
+          fillColor: THEME.vermilion,
+          shadowColor: THEME.vermilionDark,
+          fontSizeCss: m.isShortScreen ? 16.5 : 19,
+          subFontSizeCss: m.isShortScreen ? 11 : 12,
+          onClick: () => this.startQuiz('all')
+        });
 
-          addSharpText(this, width / 2, height - 34, `回答直後は次問へ進みます（全${GAME_BALANCE.totalQuestions}問終了後に解説一覧を表示）`, {
-            fontSize: '13px',
-            color: '#545b56'
-          }).setOrigin(0.5);
+        curY += Math.floor(allBtnH / 2) + Math.floor(sectionLabelSpace / 2) + px(2);
+        makeCrispText(this, m.colX + px(4), curY, '▼ 単元別演習（4セクション）', {
+          fontSizeCss: m.isShortScreen ? 11.5 : 12.5,
+          fontStyle: 'bold',
+          color: THEME.mutedHex
+        }).setOrigin(0, 0.5);
 
-          this.input.keyboard.on('keydown-LEFT', () => this.submitAnswer(true, false));
-          this.input.keyboard.on('keydown-O', () => this.submitAnswer(true, false));
-          this.input.keyboard.on('keydown-RIGHT', () => this.submitAnswer(false, false));
-          this.input.keyboard.on('keydown-X', () => this.submitAnswer(false, false));
+        curY += Math.floor(sectionLabelSpace / 2) + px(2);
 
-          this.fxLayer = this.add.container(0, 0).setDepth(40);
+        // 2. 単元別4セクションボタン
+        const defaultFour = [
+          { id: 'law', name: '区分所有法・標準管理規約' },
+          { id: 'practice', name: '管理実務・適正化法' },
+          { id: 'accounting', name: '管理組合の会計・税務' },
+          { id: 'building', name: '建築基準法・マンション設備' }
+        ];
 
-          this.presentQuestion();
-        }
+        defaultFour.forEach((defSec, idx) => {
+          const matched = sections.find(s => s.id === defSec.id) || sections[idx] || defSec;
+          const qCount = Array.isArray(matched.questions) ? matched.questions.length : 0;
+          const by = curY + Math.floor(secBtnH / 2);
+          const countText = qCount > 0 ? `（${qCount}問）` : '（サンプル）';
 
-        createAnswerButton(x, y, w, h, symbol, caption, colorHex, handler) {
-          const c = this.add.container(x, y);
-          const shadow = this.add.rectangle(5, 5, w, h, 0x1f2421);
-          const bg = this.add.rectangle(0, 0, w, h, colorHex).setStrokeStyle(3, 0x1f2421);
-          const sym = addSharpText(this, 0, -14, symbol, {
-            fontSize: '54px',
-            fontStyle: 'bold',
-            color: '#ffffff'
-          }).setOrigin(0.5);
-          const cap = addSharpText(this, 0, 36, caption, {
-            fontSize: '15px',
-            fontStyle: 'bold',
-            color: '#f4f1ea'
-          }).setOrigin(0.5);
-
-          c.add([shadow, bg, sym, cap]);
-          bg.setInteractive({ useHandCursor: true });
-          bg.on('pointerdown', () => {
-            if (!this.answering) return;
-            bg.setPosition(3, 3);
-            handler();
-          });
-          bg.on('pointerup', () => bg.setPosition(0, 0));
-          bg.on('pointerout', () => bg.setPosition(0, 0));
-          c.bg = bg;
-          return c;
-        }
-
-        presentQuestion() {
-          if (this.qIndex >= GAME_BALANCE.totalQuestions) {
-            this.finishQuiz();
-            return;
-          }
-
-          const current = this.deck[this.qIndex];
-          this.progressText.setText(`第 ${this.qIndex + 1} / ${GAME_BALANCE.totalQuestions} 問`);
-          this.comboText.setText(this.combo >= 2 ? `${this.combo}連続正解中！` : '');
-          this.sectionTagText.setText(`【${current.sectionName}】`);
-          this.sectionTagBg.width = Math.max(240, this.sectionTagText.width + 34);
-
-          const len = current.q.length;
-          const fontSize = len > 115 ? '19px' : (len > 88 ? '21px' : '23px');
-          this.questionText.setStyle({ fontSize });
-          this.questionText.setText(current.q);
-
-          this.cardBg.setScale(0.97);
-          this.questionText.setAlpha(0.2);
-          this.tweens.add({
-            targets: this.cardBg,
-            scaleX: 1,
-            scaleY: 1,
-            duration: 150,
-            ease: 'Quad.easeOut'
-          });
-          this.tweens.add({
-            targets: this.questionText,
-            alpha: 1,
-            duration: 150
+          createStyledButton(this, m.centerX, by, m.colW, secBtnH, {
+            label: `${matched.name} ${countText}`,
+            fillColor: THEME.teal,
+            shadowColor: THEME.tealDark,
+            fontSizeCss: m.isCompactMobile ? 15 : (m.isShortScreen ? 14.5 : 16.5),
+            onClick: () => this.startQuiz(matched.id)
           });
 
-          this.remaining = GAME_BALANCE.timeLimitSec;
-          this.lastWholeSec = Math.ceil(GAME_BALANCE.timeLimitSec);
-          this.answering = true;
-          this.dangerFrame.setAlpha(0);
-          this.urgentBadge.setAlpha(0);
-          this.gaugeContainer.setPosition(this.gaugeBaseX, this.gaugeBaseY);
-          this.gaugeContainer.setScale(1);
-          this.timeLabel.setColor('#1f2421');
-          this.btnMaru.bg.setPosition(0, 0);
-          this.btnBatsu.bg.setPosition(0, 0);
-          this.drawTimerGauge(1.0, 0);
-        }
+          curY += secBtnH + btnGap;
+        });
 
-        drawTimerGauge(ratio, timeMs) {
-          const clamped = Phaser.Math.Clamp(ratio, 0, 1);
-          this.gaugeBar.clear();
+        // 下部フッター（左右で絶対に重ならないよう幅制限付き配置）
+        const statusY = m.sh - m.bottomPad - Math.floor(footerH / 2);
+        const loadJsonTxt = makeCrispText(this, m.colX + m.colW, statusY, '[JSON読込]', {
+          fontSizeCss: 11.5,
+          fontStyle: 'bold',
+          color: THEME.tealHex
+        }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
 
-          let r, g, b;
-          if (clamped > 0.55) {
-            const t = (1 - clamped) / 0.45;
-            r = Math.round(34 + (234 - 34) * t);
-            g = Math.round(166 + (179 - 166) * t);
-            b = Math.round(91 + (8 - 91) * t);
-          } else {
-            const t = (0.55 - clamped) / 0.55;
-            r = Math.round(234 + (217 - 234) * Math.min(1, t * 1.2));
-            g = Math.round(179 * (1 - t));
-            b = Math.round(8 + 20 * t);
-          }
+        const statusTxt = makeCrispText(this, m.colX, statusY, `データ: ${AppState.dataSourceLabel}`, {
+          fontSizeCss: 11.5,
+          color: THEME.mutedHex
+        }).setOrigin(0, 0.5);
+        fitTextWidth(statusTxt, m.colW - loadJsonTxt.width - px(12), 9.5);
 
-          const dangerRatio = GAME_BALANCE.dangerThresholdSec / GAME_BALANCE.timeLimitSec;
-          if (clamped > 0 && clamped < dangerRatio * 0.85 && Math.sin(timeMs * 0.038) > 0.35) {
-            r = 255;
-            g = 95;
-            b = 110;
-          }
+        loadJsonTxt.on('pointerdown', () => {
+          const fileInput = document.getElementById('json-file-input');
+          fileInput.onchange = (ev) => {
+            const file = ev.target.files && ev.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              try {
+                const parsed = JSON.parse(reader.result);
+                if (parsed && Array.isArray(parsed.sections)) {
+                  AppState.quizData = parsed;
+                  const cnt = parsed.sections.reduce((a, s) => a + (s.questions ? s.questions.length : 0), 0);
+                  AppState.dataSourceLabel = `${file.name}（全${cnt}問）`;
+                  sfx.playStart();
+                  this.handleResize();
+                }
+              } catch (e) {
+                alert('JSONの形式が正しくありません。');
+              }
+            };
+            reader.readAsText(file, 'utf-8');
+          };
+          fileInput.click();
+        });
+      }
 
-          const colorInt = Phaser.Display.Color.GetColor(r, g, b);
-          const innerMaxW = this.gaugeWidth - 8;
-          const barW = Math.max(0, innerMaxW * clamped);
-          const leftX = 26 - innerMaxW / 2;
+      startQuiz(sectionId) {
+        sfx.playStart();
+        AppState.selectedSectionId = sectionId;
+        this.scene.start('QuizScene', { sectionId });
+      }
+    }
 
-          if (barW > 0) {
-            this.gaugeBar.fillStyle(colorInt, 1);
-            this.gaugeBar.fillRect(leftX, -9, barW, 18);
-            this.gaugeBar.fillStyle(0xffffff, 0.28);
-            this.gaugeBar.fillRect(leftX, -9, barW, 5);
-          }
-        }
+    /**
+     * ============================================================================
+     * 11. Scene 2: クイズ本編画面（QuizScene）
+     * ============================================================================
+     */
+    class QuizScene extends Phaser.Scene {
+      constructor() {
+        super('QuizScene');
+      }
 
-        update(time, delta) {
-          if (!this.answering) return;
+      init(data) {
+        this.sectionId = (data && data.sectionId) || 'all';
+        this.questions = pickSessionQuestions(this.sectionId);
+        this.currentIndex = 0;
+        this.score = 0;
+        this.combo = 0;
+        this.maxCombo = 0;
+        this.records = [];
 
-          this.remaining -= delta / 1000;
-          if (this.remaining <= 0) {
-            this.remaining = 0;
-            this.drawTimerGauge(0, time);
-            this.timeLabel.setText('0.0s');
-            this.submitAnswer(null, true);
-            return;
-          }
+        this.remainingSec = GAME_BALANCE.timeLimitSec;
+        this.isAcceptingInput = false;
+        this.lastDangerInt = 99;
+      }
 
-          const ratio = this.remaining / GAME_BALANCE.timeLimitSec;
-          this.timeLabel.setText(`${this.remaining.toFixed(1)}s`);
-          this.drawTimerGauge(ratio, time);
+      create() {
+        this.buildLayout();
+        this.showQuestion(0);
 
-          const dangerSec = GAME_BALANCE.dangerThresholdSec;
-          const whole = Math.ceil(this.remaining);
-          if (whole < this.lastWholeSec) {
-            this.lastWholeSec = whole;
-            if (whole <= Math.ceil(dangerSec) && whole >= 1) {
-              sfx.playTick(true);
-            } else if (whole <= Math.ceil(dangerSec) + 2) {
-              sfx.playTick(false);
+        this.input.keyboard.on('keydown-LEFT', () => this.submitAnswer(true));
+        this.input.keyboard.on('keydown-O', () => this.submitAnswer(true));
+        this.input.keyboard.on('keydown-RIGHT', () => this.submitAnswer(false));
+        this.input.keyboard.on('keydown-X', () => this.submitAnswer(false));
+
+        this.scale.on('resize', this.onResize, this);
+        this.events.once('shutdown', () => {
+          this.scale.off('resize', this.onResize, this);
+        });
+      }
+
+      onResize() {
+        const savedRemain = this.remainingSec;
+        const savedAccepting = this.isAcceptingInput;
+        this.children.removeAll(true);
+        this.buildLayout();
+        this.populateQuestionContent(this.questions[this.currentIndex]);
+        this.remainingSec = savedRemain;
+        this.isAcceptingInput = savedAccepting;
+        this.renderTimerVisuals(0);
+      }
+
+      buildLayout() {
+        this.m = computeLayoutMetrics(this);
+        const m = this.m;
+        drawCommonFrame(this, m);
+
+        this.dangerFrameGraphics = this.add.graphics().setDepth(30);
+
+        const padTop = m.headerH + px(m.isCompactMobile ? 8 : 10);
+        const statusRowH = px(m.isCompactMobile ? 26 : 30);
+        const timerBarH = px(m.isCompactMobile ? 18 : 20);
+
+        // ステータスバー
+        this.qCounterText = makeCrispText(this, m.colX, padTop + Math.floor(statusRowH / 2), '', {
+          fontSizeCss: m.isCompactMobile ? 15.5 : 17,
+          fontStyle: 'bold',
+          color: THEME.inkHex
+        }).setOrigin(0, 0.5);
+
+        this.comboText = makeCrispText(this, m.centerX, padTop + Math.floor(statusRowH / 2), '', {
+          fontSizeCss: m.isCompactMobile ? 13.5 : 15,
+          fontStyle: 'bold',
+          color: THEME.vermilionHex,
+          align: 'center'
+        }).setOrigin(0.5, 0.5);
+
+        this.scoreText = makeCrispText(this, m.colX + m.colW, padTop + Math.floor(statusRowH / 2), '', {
+          fontSizeCss: m.isCompactMobile ? 15 : 16.5,
+          fontStyle: 'bold',
+          color: THEME.tealHex
+        }).setOrigin(1, 0.5);
+
+        // タイマーゲージ
+        const timerTop = padTop + statusRowH + px(5);
+        const secLabelW = px(64);
+        this.timerTrackX = m.colX;
+        this.timerTrackY = timerTop;
+        this.timerTrackW = m.colW - secLabelW - px(6);
+        this.timerTrackH = timerBarH;
+
+        this.timerGraphics = this.add.graphics().setDepth(10);
+        this.timerSecText = makeCrispText(this, m.colX + m.colW, timerTop + Math.floor(timerBarH / 2), '12.0s', {
+          fontSizeCss: m.isCompactMobile ? 15.5 : 17,
+          fontStyle: 'bold',
+          color: THEME.inkHex
+        }).setOrigin(1, 0.5).setDepth(11);
+
+        // 下部特大○×ボタン領域（スマホ親指で押しやすく、横長デスクトップでも大きすぎない最適比率）
+        const btnAreaCssH = m.isCompactMobile
+          ? Math.min(134, Math.max(102, Math.floor(m.cssH * 0.175)))
+          : (m.isShortScreen ? 92 : 116);
+        const btnAreaH = px(btnAreaCssH);
+        const btnBottomY = m.sh - m.bottomPad - Math.floor(btnAreaH / 2);
+        const btnGap = px(m.isCompactMobile ? 10 : 14);
+        const singleBtnW = Math.floor((m.colW - btnGap) / 2);
+
+        // 問題カード領域（間の空間を100%フル活用）
+        const cardTop = timerTop + timerBarH + px(m.isCompactMobile ? 9 : 12);
+        const cardBottom = m.sh - m.bottomPad - btnAreaH - px(m.isCompactMobile ? 9 : 12);
+        const cardH = Math.max(px(140), cardBottom - cardTop);
+
+        this.cardRect = { x: m.colX, y: cardTop, w: m.colW, h: cardH };
+
+        // 問題カードコンテナ
+        this.cardContainer = this.add.container(m.centerX, cardTop + Math.floor(cardH / 2));
+        const cg = this.add.graphics();
+        cg.fillStyle(0x1f2421, 0.10);
+        cg.fillRoundedRect(-m.colW / 2 + px(3), -cardH / 2 + px(4), m.colW, cardH, px(8));
+        cg.fillStyle(THEME.card, 1);
+        cg.fillRoundedRect(-m.colW / 2, -cardH / 2, m.colW, cardH, px(8));
+        cg.lineStyle(px(2), THEME.ink, 1);
+        cg.strokeRoundedRect(-m.colW / 2, -cardH / 2, m.colW, cardH, px(8));
+
+        const tagBarH = px(30);
+        cg.fillStyle(THEME.cardSub, 1);
+        cg.fillRoundedRect(-m.colW / 2 + px(2), -cardH / 2 + px(2), m.colW - px(4), tagBarH, {
+          tl: px(6), tr: px(6), bl: 0, br: 0
+        });
+        cg.lineStyle(Math.max(1, Math.round(m.dpr)), THEME.border, 1);
+        cg.lineBetween(-m.colW / 2 + px(2), -cardH / 2 + tagBarH + px(2), m.colW / 2 - px(2), -cardH / 2 + tagBarH + px(2));
+
+        this.sectionBadgeText = makeCrispText(this, -m.colW / 2 + px(12), -cardH / 2 + Math.floor(tagBarH / 2) + px(1), '', {
+          fontSizeCss: 12.5,
+          fontStyle: 'bold',
+          color: THEME.tealHex
+        }).setOrigin(0, 0.5);
+
+        this.qIdBadgeText = makeCrispText(this, m.colW / 2 - px(12), -cardH / 2 + Math.floor(tagBarH / 2) + px(1), '', {
+          fontSizeCss: 11.5,
+          color: THEME.mutedHex
+        }).setOrigin(1, 0.5);
+
+        const innerPadCssX = m.isCompactMobile ? 15 : 22;
+        this.qTextWrapCssW = m.colCssW - innerPadCssX * 2;
+        this.qTextMaxCanvasH = cardH - tagBarH - px(22);
+
+        this.questionBodyText = makeCrispText(this, 0, Math.floor(tagBarH / 2), '', {
+          fontSizeCss: m.isCompactMobile ? 20 : 21,
+          color: THEME.inkHex,
+          lineSpacingCss: 8,
+          wrapWidthCss: this.qTextWrapCssW
+        }).setOrigin(0.5, 0.5);
+
+        this.cardContainer.add([cg, this.sectionBadgeText, this.qIdBadgeText, this.questionBodyText]);
+
+        // 特大 ○ / × ボタン
+        const leftBtnX = m.colX + Math.floor(singleBtnW / 2);
+        const rightBtnX = m.colX + singleBtnW + btnGap + Math.floor(singleBtnW / 2);
+
+        const markCssSize = m.isShortScreen ? 36 : (m.isCompactMobile ? 42 : 46);
+        const subCssSize = m.isShortScreen ? 13.5 : 15.5;
+
+        this.btnMaru = createStyledButton(this, leftBtnX, btnBottomY, singleBtnW, btnAreaH, {
+          label: '○',
+          subLabel: '正しい',
+          fillColor: THEME.teal,
+          shadowColor: THEME.tealDark,
+          fontSizeCss: markCssSize,
+          subFontSizeCss: subCssSize,
+          radiusCss: 10,
+          onClick: () => this.submitAnswer(true)
+        });
+
+        this.btnBatsu = createStyledButton(this, rightBtnX, btnBottomY, singleBtnW, btnAreaH, {
+          label: '×',
+          subLabel: '誤り',
+          fillColor: THEME.vermilion,
+          shadowColor: THEME.vermilionDark,
+          fontSizeCss: markCssSize,
+          subFontSizeCss: subCssSize,
+          radiusCss: 10,
+          onClick: () => this.submitAnswer(false)
+        });
+
+        this.fxContainer = this.add.container(0, 0).setDepth(45);
+      }
+
+      populateQuestionContent(qObj) {
+        if (!qObj) return;
+        const dpr = this.m.dpr;
+
+        this.qCounterText.setText(`第 ${this.currentIndex + 1} / ${GAME_BALANCE.totalQuestions} 問`);
+        this.comboText.setText(this.combo >= 2 ? `${this.combo}連続コンボ！` : '');
+        this.scoreText.setText(`${this.score.toLocaleString()} pt`);
+
+        this.sectionBadgeText.setText(`分野：${qObj.sectionName || '総合'}`);
+        this.qIdBadgeText.setText(`ID: ${qObj.id || '-'}`);
+
+        // 21〜22px相当の大きな読みやすい文字から開始し、カード高さを超える長文のみ自動調整
+        const candidateCssSizes = this.m.isCompactMobile
+          ? [20.5, 19, 17.5, 16, 14.5]
+          : [21.5, 20, 18.5, 17, 15.5, 14];
+
+        for (let i = 0; i < candidateCssSizes.length; i++) {
+          const szCss = candidateCssSizes[i];
+          this.questionBodyText.setStyle({
+            fontFamily: THEME.fontSans,
+            fontSize: `${Math.round(szCss * dpr)}px`,
+            color: THEME.inkHex,
+            lineSpacing: Math.round(szCss * 0.42 * dpr),
+            wordWrap: {
+              width: Math.round(this.qTextWrapCssW * dpr),
+              useAdvancedWrap: true
             }
-          }
-
-          if (this.remaining <= dangerSec) {
-            const intensity = (dangerSec - this.remaining) / Math.max(0.1, dangerSec);
-            const jitter = 2.0 + intensity * 6.5;
-            this.gaugeContainer.x = this.gaugeBaseX + (Math.random() - 0.5) * jitter * 2;
-            this.gaugeContainer.y = this.gaugeBaseY + (Math.random() - 0.5) * jitter * 1.4;
-            const pulseScale = 1 + Math.sin(time * 0.032) * (0.025 + intensity * 0.035);
-            this.gaugeContainer.setScale(pulseScale);
-
-            this.dangerFrame.setAlpha(0.18 + (0.28 + intensity * 0.35) * (0.5 + 0.5 * Math.sin(time * 0.028)));
-            this.urgentBadge.setAlpha(0.65 + 0.35 * Math.sin(time * 0.04));
-            this.timeLabel.setColor('#c83e2b');
+          });
+          this.questionBodyText.setText(qObj.q);
+          if (this.questionBodyText.height <= this.qTextMaxCanvasH || i === candidateCssSizes.length - 1) {
+            break;
           }
         }
+      }
 
-        submitAnswer(userBool, isTimeout) {
-          if (!this.answering) return;
-          this.answering = false;
+      showQuestion(index) {
+        this.currentIndex = index;
+        const qObj = this.questions[index];
+        this.remainingSec = GAME_BALANCE.timeLimitSec;
+        this.lastDangerInt = 99;
+        this.dangerFrameGraphics.clear();
+        this.populateQuestionContent(qObj);
+        this.renderTimerVisuals(0);
 
-          this.dangerFrame.setAlpha(0);
-          this.urgentBadge.setAlpha(0);
-          this.gaugeContainer.setPosition(this.gaugeBaseX, this.gaugeBaseY);
-          this.gaugeContainer.setScale(1);
+        this.cardContainer.setScale(0.96).setAlpha(0.65);
+        this.tweens.add({
+          targets: this.cardContainer,
+          scale: 1,
+          alpha: 1,
+          duration: 140,
+          ease: 'Quad.easeOut'
+        });
 
-          const qItem = this.deck[this.qIndex];
-          const limit = GAME_BALANCE.timeLimitSec;
-          const spentSec = isTimeout ? limit : (limit - this.remaining);
-          this.totalAnswerTime += spentSec;
+        this.isAcceptingInput = true;
+      }
 
-          const isCorrect = !isTimeout && (userBool === qItem.a);
-          let gained = 0;
+      update(time, delta) {
+        if (!this.isAcceptingInput) return;
 
-          if (isCorrect) {
-            this.correctCount++;
-            this.combo++;
-            if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+        const dt = delta / 1000;
+        this.remainingSec = Math.max(0, this.remainingSec - dt);
+        this.renderTimerVisuals(time);
 
-            const sc = GAME_BALANCE.scoring;
-            const speedBonus = Math.round((this.remaining / limit) * sc.maxSpeedBonus);
-            const comboBonus = Math.min(this.combo * sc.comboStepBonus, sc.maxComboBonus);
-            gained = sc.basePoint + speedBonus + comboBonus;
-            this.score += gained;
-            this.scoreText.setText(`SCORE: ${this.score.toLocaleString()}`);
-            sfx.playCorrect(this.combo);
-            this.playRandomCorrectFX(gained);
-          } else {
-            this.combo = 0;
-            sfx.playWrong();
-            this.playRandomWrongFX(isTimeout);
-          }
-
-          this.history.push({
-            id: qItem.id,
-            num: this.qIndex + 1,
-            sectionName: qItem.sectionName,
-            q: qItem.q,
-            correctAnswer: qItem.a,
-            userAnswer: userBool,
-            isTimeout,
-            isCorrect,
-            spentSec,
-            gained,
-            exp: qItem.exp
-          });
-
-          this.time.delayedCall(GAME_BALANCE.transitionDelayMs, () => {
-            this.fxLayer.removeAll(true);
-            this.qIndex++;
-            this.presentQuestion();
-          });
-        }
-
-        playRandomCorrectFX(gained) {
-          const { width } = this.scale;
-          const cx = width / 2;
-          const cy = 356;
-          const variant = Phaser.Math.Between(0, 2);
-
-          if (variant === 0) {
-            const g = this.add.graphics();
-            g.lineStyle(12, 0x1d5c63, 1);
-            g.strokeCircle(0, 0, 86);
-            g.lineStyle(5, 0x1d5c63, 1);
-            g.strokeCircle(0, 0, 66);
-            g.setPosition(cx, cy).setScale(2.1).setAlpha(0.15);
-            this.fxLayer.add(g);
-
+        if (this.remainingSec > 0 && this.remainingSec <= GAME_BALANCE.dangerThresholdSec) {
+          const ceilSec = Math.ceil(this.remainingSec);
+          if (ceilSec < this.lastDangerInt) {
+            this.lastDangerInt = ceilSec;
+            sfx.playDangerTick(ceilSec);
             this.tweens.add({
-              targets: g,
-              scaleX: 1,
-              scaleY: 1,
-              alpha: 0.95,
+              targets: this.timerSecText,
+              scale: { from: 1.38, to: 1.0 },
               duration: 210,
               ease: 'Back.easeOut'
             });
+          }
+        }
 
-            for (let i = 0; i < 18; i++) {
-              const p = this.add.rectangle(cx, cy, 10, 10, i % 2 === 0 ? 0x1d5c63 : 0xe6be68);
-              this.fxLayer.add(p);
-              const ang = (Math.PI * 2 * i) / 18;
-              const dist = Phaser.Math.Between(90, 185);
-              this.tweens.add({
-                targets: p,
-                x: cx + Math.cos(ang) * dist,
-                y: cy + Math.sin(ang) * dist,
-                angle: Phaser.Math.Between(-180, 180),
-                alpha: 0,
-                duration: 520,
-                ease: 'Cubic.easeOut'
+        if (this.remainingSec <= 0) {
+          this.submitAnswer(null);
+        }
+      }
+
+      renderTimerVisuals(timeMs) {
+        const ratio = Phaser.Math.Clamp(this.remainingSec / GAME_BALANCE.timeLimitSec, 0, 1);
+        const isDanger = this.remainingSec > 0 && this.remainingSec <= GAME_BALANCE.dangerThresholdSec;
+
+        let barColor;
+        if (ratio > 0.6) {
+          const t = (1 - ratio) / 0.4;
+          const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+            Phaser.Display.Color.ValueToColor(0x2a7b6f),
+            Phaser.Display.Color.ValueToColor(0xd99b26),
+            100, Math.round(t * 100)
+          );
+          barColor = Phaser.Display.Color.GetColor(c.r, c.g, c.b);
+        } else if (ratio > 0.28) {
+          const t = (0.6 - ratio) / 0.32;
+          const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+            Phaser.Display.Color.ValueToColor(0xd99b26),
+            Phaser.Display.Color.ValueToColor(0xdf6c20),
+            100, Math.round(t * 100)
+          );
+          barColor = Phaser.Display.Color.GetColor(c.r, c.g, c.b);
+        } else {
+          const t = (0.28 - ratio) / 0.28;
+          const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+            Phaser.Display.Color.ValueToColor(0xdf6c20),
+            Phaser.Display.Color.ValueToColor(0xc83e2b),
+            100, Math.round(t * 100)
+          );
+          barColor = Phaser.Display.Color.GetColor(c.r, c.g, c.b);
+        }
+
+        let jitterX = 0;
+        let jitterY = 0;
+        if (isDanger) {
+          const intensity = px(3.0 + (1 - this.remainingSec / GAME_BALANCE.dangerThresholdSec) * 3.5);
+          jitterX = (Math.random() - 0.5) * intensity * 2;
+          jitterY = (Math.random() - 0.5) * intensity * 1.6;
+          if (Math.sin(timeMs * 0.045) > 0.35) {
+            barColor = 0xff2a1a;
+          }
+        }
+
+        const g = this.timerGraphics;
+        g.clear();
+        const tx = this.timerTrackX + jitterX;
+        const ty = this.timerTrackY + jitterY;
+        const tw = this.timerTrackW;
+        const th = this.timerTrackH;
+        const pad = px(2);
+
+        g.fillStyle(0xdcd6c8, 1);
+        g.fillRoundedRect(tx, ty, tw, th, px(5));
+
+        const fillW = Math.max(0, Math.floor((tw - pad * 2) * ratio));
+        if (fillW > 0) {
+          g.fillStyle(barColor, 1);
+          g.fillRoundedRect(tx + pad, ty + pad, fillW, th - pad * 2, px(4));
+        }
+        g.lineStyle(px(2), isDanger ? 0xc83e2b : THEME.ink, 1);
+        g.strokeRoundedRect(tx, ty, tw, th, px(5));
+
+        this.timerSecText.setText(`${this.remainingSec.toFixed(1)}s`);
+        this.timerSecText.setColor(isDanger ? '#c83e2b' : THEME.inkHex);
+
+        this.dangerFrameGraphics.clear();
+        if (isDanger) {
+          const pulse = 0.24 + 0.34 * (0.5 + 0.5 * Math.sin(timeMs * 0.024));
+          const borderThickness = px(this.m.isCompactMobile ? 8 : 11);
+          this.dangerFrameGraphics.lineStyle(borderThickness * 2, 0xc83e2b, pulse);
+          this.dangerFrameGraphics.strokeRect(0, this.m.headerH, this.m.sw, this.m.sh - this.m.headerH);
+          this.dangerFrameGraphics.lineStyle(px(4), 0xc83e2b, Math.min(0.95, pulse + 0.25));
+          this.dangerFrameGraphics.strokeRect(px(3), this.m.headerH + px(3), this.m.sw - px(6), this.m.sh - this.m.headerH - px(6));
+        }
+      }
+
+      submitAnswer(userChoice) {
+        if (!this.isAcceptingInput) return;
+        this.isAcceptingInput = false;
+        this.dangerFrameGraphics.clear();
+
+        const qObj = this.questions[this.currentIndex];
+        const isCorrect = userChoice !== null && (Boolean(userChoice) === Boolean(qObj.a));
+
+        let gainedPoints = 0;
+        if (isCorrect) {
+          this.combo += 1;
+          if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+
+          const speedRatio = Phaser.Math.Clamp(this.remainingSec / GAME_BALANCE.timeLimitSec, 0, 1);
+          const speedBonus = Math.round(GAME_BALANCE.maxSpeedBonusPerQ * speedRatio);
+          const comboBonus = Math.min(
+            GAME_BALANCE.maxComboBonusPerQ,
+            (this.combo - 1) * GAME_BALANCE.comboStepBonus
+          );
+          gainedPoints = GAME_BALANCE.baseScorePerCorrect + speedBonus + comboBonus;
+          this.score += gainedPoints;
+          sfx.playCorrect(this.combo);
+        } else {
+          this.combo = 0;
+          sfx.playWrong();
+        }
+
+        this.records.push({
+          qNum: this.currentIndex + 1,
+          id: qObj.id,
+          q: qObj.q,
+          a: Boolean(qObj.a),
+          userAns: userChoice,
+          isCorrect,
+          exp: qObj.exp,
+          timeRemaining: this.remainingSec
+        });
+
+        this.scoreText.setText(`${this.score.toLocaleString()} pt`);
+        this.comboText.setText(this.combo >= 2 ? `${this.combo}連続コンボ！` : '');
+
+        if (isCorrect) {
+          this.playRandomCorrectFX(gainedPoints, () => this.advanceNext());
+        } else {
+          const isTimeout = userChoice === null;
+          this.playRandomWrongFX(isTimeout, () => this.advanceNext());
+        }
+      }
+
+      playRandomCorrectFX(gainedPoints, onDone) {
+        this.fxContainer.removeAll(true);
+        const cx = this.m.centerX;
+        const cy = this.cardRect.y + Math.floor(this.cardRect.h / 2);
+        const pattern = Phaser.Math.Between(0, 2);
+
+        const gainBadge = makeCrispText(this, cx, cy + px(68), `+${gainedPoints} pt`, {
+          fontSizeCss: 22,
+          fontStyle: 'bold',
+          color: '#1d5c63',
+          backgroundColor: '#fbfaf6',
+          paddingCss: { x: 10, y: 4 }
+        }).setOrigin(0.5, 0.5);
+        this.fxContainer.add(gainBadge);
+        this.tweens.add({
+          targets: gainBadge,
+          y: cy + px(44),
+          alpha: { from: 1, to: 0 },
+          delay: 220,
+          duration: 210
+        });
+
+        if (pattern === 0) {
+          const g = this.add.graphics({ x: cx, y: cy });
+          g.lineStyle(px(9), THEME.teal, 0.95);
+          g.strokeCircle(0, 0, px(60));
+          g.lineStyle(px(4.5), THEME.teal, 0.95);
+          g.strokeCircle(0, 0, px(42));
+          const lbl = makeCrispText(this, cx, cy, '正解', {
+            fontFamily: THEME.fontSerif,
+            fontSizeCss: 28,
+            fontStyle: 'bold',
+            color: THEME.tealHex
+          }).setOrigin(0.5, 0.5);
+          this.fxContainer.add([g, lbl]);
+          g.setScale(2.0).setAlpha(0.2);
+          lbl.setScale(2.0).setAlpha(0.2);
+
+          this.tweens.add({
+            targets: [g, lbl],
+            scale: 1,
+            alpha: 1,
+            duration: 170,
+            ease: 'Back.easeOut',
+            onComplete: () => {
+              this.time.delayedCall(220, () => {
+                this.fxContainer.removeAll(true);
+                onDone();
               });
             }
-          } else if (variant === 1) {
-            const ring = this.add.circle(cx, cy, 30).setStrokeStyle(10, 0xe6be68);
-            const badge = addSharpText(this, cx, cy, '◎ 正解！', {
-              fontSize: '44px',
-              fontStyle: 'bold',
-              color: '#1d5c63',
-              backgroundColor: '#fbf9f4',
-              padding: { x: 18, y: 8 }
-            }).setOrigin(0.5).setScale(0.3);
-            this.fxLayer.add([ring, badge]);
-
+          });
+        } else if (pattern === 1) {
+          const colors = [THEME.teal, THEME.ochre, THEME.vermilion, 0x3b8c75];
+          for (let i = 0; i < 24; i++) {
+            const rect = this.add.rectangle(cx, cy, px(9), px(15), colors[i % colors.length]);
+            rect.setRotation(Math.random() * Math.PI);
+            this.fxContainer.add(rect);
+            const angle = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.3;
+            const dist = px(75 + Math.random() * 115);
+            this.tweens.add({
+              targets: rect,
+              x: cx + Math.cos(angle) * dist,
+              y: cy + Math.sin(angle) * dist + px(24),
+              rotation: rect.rotation + 3,
+              alpha: 0,
+              duration: 410,
+              ease: 'Cubic.easeOut'
+            });
+          }
+          const tag = makeCrispText(this, cx, cy, '◎ お見事！', {
+            fontFamily: THEME.fontSerif,
+            fontSizeCss: 30,
+            fontStyle: 'bold',
+            color: '#ffffff',
+            backgroundColor: '#1d5c63',
+            paddingCss: { x: 18, y: 8 }
+          }).setOrigin(0.5, 0.5).setScale(0.5);
+          this.fxContainer.add(tag);
+          this.tweens.add({
+            targets: tag,
+            scale: 1,
+            duration: 180,
+            ease: 'Back.easeOut',
+            onComplete: () => {
+              this.time.delayedCall(220, () => {
+                this.fxContainer.removeAll(true);
+                onDone();
+              });
+            }
+          });
+        } else {
+          for (let i = 0; i < 2; i++) {
+            const ring = this.add.circle(cx, cy, px(30));
+            ring.setStrokeStyle(px(5), THEME.teal, 1);
+            this.fxContainer.add(ring);
             this.tweens.add({
               targets: ring,
-              scaleX: 5.5,
-              scaleY: 5.5,
+              scale: 3.3 + i * 0.8,
               alpha: 0,
-              duration: 480,
+              delay: i * 70,
+              duration: 360,
               ease: 'Quad.easeOut'
             });
-            this.tweens.add({
-              targets: badge,
-              scaleX: 1.05,
-              scaleY: 1.05,
-              y: cy - 16,
-              duration: 260,
-              ease: 'Back.easeOut'
-            });
-          } else {
-            const banner = this.add.rectangle(cx, cy, width - 90, 68, 0x1d5c63, 0.94)
-              .setStrokeStyle(3, 0x1f2421);
-            const txt = addSharpText(this, cx, cy, `NICE!  +${gained} pt`, {
-              fontSize: '30px',
-              fontStyle: 'bold',
-              color: '#f9d67a'
-            }).setOrigin(0.5);
-            this.fxLayer.add([banner, txt]);
-            banner.setScale(1, 0.1);
-            this.tweens.add({ targets: banner, scaleY: 1, duration: 160, ease: 'Back.easeOut' });
-
-            for (let i = 0; i < 14; i++) {
-              const sx = cx + Phaser.Math.Between(-210, 210);
-              const sy = cy + Phaser.Math.Between(10, 90);
-              const star = this.add.image(sx, sy, 'pixel_star').setTint(0xfacc15).setScale(1.1);
-              this.fxLayer.add(star);
-              this.tweens.add({
-                targets: star,
-                y: sy - Phaser.Math.Between(90, 170),
-                alpha: 0,
-                angle: 90,
-                duration: 500,
-                ease: 'Sine.easeOut'
-              });
-            }
           }
-
-          const pop = addSharpText(this, cx, cy + 95, `+${gained} pt`, {
-            fontSize: '24px',
+          const mark = makeCrispText(this, cx, cy, '○ 正解！', {
+            fontFamily: THEME.fontSerif,
+            fontSizeCss: 32,
             fontStyle: 'bold',
-            color: '#1d5c63',
-            stroke: '#ffffff',
-            strokeThickness: 5
-          }).setOrigin(0.5);
-          this.fxLayer.add(pop);
-          this.tweens.add({
-            targets: pop,
-            y: cy + 58,
-            alpha: 0,
-            duration: 560,
-            ease: 'Quad.easeOut'
+            color: THEME.tealHex,
+            backgroundColor: '#fbfaf6',
+            paddingCss: { x: 14, y: 6 }
+          }).setOrigin(0.5, 0.5);
+          this.fxContainer.add(mark);
+          this.time.delayedCall(400, () => {
+            this.fxContainer.removeAll(true);
+            onDone();
           });
         }
+      }
 
-        playRandomWrongFX(isTimeout) {
-          const { width } = this.scale;
-          const cx = width / 2;
-          const cy = 356;
-          const variant = isTimeout ? 2 : Phaser.Math.Between(0, 2);
+      playRandomWrongFX(isTimeout, onDone) {
+        this.fxContainer.removeAll(true);
+        const cx = this.m.centerX;
+        const cy = this.cardRect.y + Math.floor(this.cardRect.h / 2);
+        const labelStr = isTimeout ? '時間切れ！' : '不正解';
+        const pattern = Phaser.Math.Between(0, 2);
 
-          if (variant === 0) {
-            this.cameras.main.shake(220, 0.012);
-            const g = this.add.graphics();
-            g.lineStyle(14, 0xc83e2b, 1);
-            g.lineBetween(-70, -70, 70, 70);
-            g.lineBetween(70, -70, -70, 70);
-            g.setPosition(cx, cy).setScale(1.7);
-            this.fxLayer.add(g);
-            this.tweens.add({
-              targets: g,
-              scaleX: 1,
-              scaleY: 1,
-              duration: 180,
-              ease: 'Back.easeOut'
-            });
-          } else if (variant === 1) {
-            const s1 = this.add.rectangle(cx, cy, 240, 12, 0xc83e2b).setAngle(38).setScale(0, 1);
-            const s2 = this.add.rectangle(cx, cy, 240, 12, 0xc83e2b).setAngle(-38).setScale(0, 1);
-            this.fxLayer.add([s1, s2]);
-            this.tweens.add({ targets: s1, scaleX: 1, duration: 120 });
-            this.tweens.add({ targets: s2, scaleX: 1, duration: 120, delay: 90 });
-            this.tweens.add({
-              targets: this.cardBg,
-              x: width / 2 + 9,
-              yoyo: true,
-              repeat: 3,
-              duration: 45
-            });
-          } else {
-            this.cameras.main.shake(180, 0.009);
-            const label = isTimeout ? 'TIME UP! 不正解' : '× 不正解';
-            const tag = addSharpText(this, cx, cy - 90, label, {
-              fontSize: '34px',
-              fontStyle: 'bold',
-              color: '#ffffff',
-              backgroundColor: '#c83e2b',
-              padding: { x: 20, y: 10 }
-            }).setOrigin(0.5).setAngle(-6);
-            this.fxLayer.add(tag);
-            this.tweens.add({
-              targets: tag,
-              y: cy,
-              angle: -3,
-              duration: 240,
-              ease: 'Bounce.easeOut'
-            });
-          }
+        if (pattern === 0) {
+          this.cameras.main.shake(220, 0.011);
+          const g = this.add.graphics({ x: cx, y: cy });
+          g.lineStyle(px(11), THEME.vermilion, 0.95);
+          g.lineBetween(-px(50), -px(50), px(50), px(50));
+          g.lineBetween(px(50), -px(50), -px(50), px(50));
+          const lbl = makeCrispText(this, cx, cy + px(72), labelStr, {
+            fontSizeCss: 22,
+            fontStyle: 'bold',
+            color: '#ffffff',
+            backgroundColor: '#c83e2b',
+            paddingCss: { x: 14, y: 5 }
+          }).setOrigin(0.5, 0.5);
+          this.fxContainer.add([g, lbl]);
+          this.time.delayedCall(410, () => {
+            this.fxContainer.removeAll(true);
+            onDone();
+          });
+        } else if (pattern === 1) {
+          const slash = this.add.graphics();
+          slash.lineStyle(px(10), THEME.vermilion, 1);
+          slash.lineBetween(cx - px(115), cy - px(85), cx + px(115), cy + px(85));
+          slash.lineStyle(px(4), 0xffffff, 0.9);
+          slash.lineBetween(cx - px(115), cy - px(85), cx + px(115), cy + px(85));
+          const lbl = makeCrispText(this, cx, cy, `× ${labelStr}`, {
+            fontFamily: THEME.fontSerif,
+            fontSizeCss: 30,
+            fontStyle: 'bold',
+            color: '#ffffff',
+            backgroundColor: '#c83e2b',
+            paddingCss: { x: 16, y: 6 }
+          }).setOrigin(0.5, 0.5);
+          this.fxContainer.add([slash, lbl]);
+          this.tweens.add({
+            targets: this.cardContainer,
+            x: { from: cx - px(10), to: cx },
+            duration: 180,
+            ease: 'Bounce.easeOut'
+          });
+          this.time.delayedCall(410, () => {
+            this.fxContainer.removeAll(true);
+            onDone();
+          });
+        } else {
+          const overlay = this.add.rectangle(this.m.sw / 2, this.m.sh / 2, this.m.sw, this.m.sh, 0x1f2421, 0.25);
+          const stamp = makeCrispText(this, cx, cy - px(85), `× ${labelStr}`, {
+            fontFamily: THEME.fontSerif,
+            fontSizeCss: 32,
+            fontStyle: 'bold',
+            color: '#ffffff',
+            backgroundColor: '#982b1c',
+            paddingCss: { x: 18, y: 8 }
+          }).setOrigin(0.5, 0.5);
+          this.fxContainer.add([overlay, stamp]);
+          this.tweens.add({
+            targets: stamp,
+            y: cy,
+            duration: 160,
+            ease: 'Bounce.easeOut',
+            onComplete: () => {
+              this.cameras.main.shake(110, 0.007);
+              this.time.delayedCall(240, () => {
+                this.fxContainer.removeAll(true);
+                onDone();
+              });
+            }
+          });
         }
+      }
 
-        finishQuiz() {
-          const avgSec = this.totalAnswerTime / GAME_BALANCE.totalQuestions;
-          const mineral = rollMineralByScore(this.score);
-
-          AppState.lastResult = {
-            score: this.score,
-            correctCount: this.correctCount,
+      advanceNext() {
+        if (this.currentIndex + 1 < GAME_BALANCE.totalQuestions) {
+          this.showQuestion(this.currentIndex + 1);
+        } else {
+          const correctCount = this.records.filter(r => r.isCorrect).length;
+          const mineral = drawMineralByScore(this.score);
+          AppState.lastSessionRecords = this.records;
+          AppState.lastScoreInfo = {
+            totalScore: this.score,
+            correctCount,
             maxCombo: this.maxCombo,
-            avgSec,
             mineral,
-            history: this.history
+            sectionId: this.sectionId
           };
-
           this.scene.start('ResultScene');
         }
       }
+    }
 
-      /* =========================================================================
-       * 8. ResultScene（得点集計・ドット絵鉱物の回転＆輝き演出・解説一覧連携）
-       * ========================================================================= */
-      class ResultScene extends Phaser.Scene {
-        constructor() {
-          super({ key: 'ResultScene' });
+    /**
+     * ============================================================================
+     * 12. Scene 3: 結果画面 ＆ ドット絵鉱物鑑定ショーケース（ResultScene）
+     * ============================================================================
+     */
+    class ResultScene extends Phaser.Scene {
+      constructor() {
+        super('ResultScene');
+      }
+
+      create() {
+        this.info = AppState.lastScoreInfo || {
+          totalScore: 0,
+          correctCount: 0,
+          maxCombo: 0,
+          mineral: MINERALS_25[MINERALS_25.length - 1],
+          sectionId: 'all'
+        };
+
+        this.rotAngle = 0;
+        this.prepareMineralFrames(this.info.mineral);
+
+        sfx.playFanfare(this.info.mineral.rarity);
+        this.buildResultUI();
+
+        this.scale.on('resize', this.onResize, this);
+        this.events.once('shutdown', () => {
+          this.scale.off('resize', this.onResize, this);
+        });
+      }
+
+      prepareMineralFrames(mineral) {
+        this.frameKeys = [];
+        const steps = 12;
+        for (let i = 0; i < steps; i++) {
+          const key = `mineral_${mineral.id}_f${i}`;
+          if (this.textures.exists(key)) {
+            this.textures.remove(key);
+          }
+          const phase = (Math.PI * 2 * i) / steps;
+          const cvs = generateMineralPixelCanvas(mineral, phase);
+          this.textures.addCanvas(key, cvs);
+          this.frameKeys.push(key);
+        }
+      }
+
+      onResize() {
+        this.children.removeAll(true);
+        this.buildResultUI();
+      }
+
+      buildResultUI() {
+        this.m = computeLayoutMetrics(this);
+        const m = this.m;
+        drawCommonFrame(this, m);
+
+        const info = this.info;
+        const mineral = info.mineral;
+        const rStyle = RARITY_STYLE[mineral.rarity] || RARITY_STYLE.N;
+
+        const topY = m.headerH + px(m.isShortScreen ? 6 : 12);
+        const totalAvailH = m.sh - topY - m.bottomPad;
+
+        const reviewBtnH = px(m.isShortScreen ? 46 : 54);
+        const subBtnH = px(m.isShortScreen ? 40 : 46);
+        const btnSectionH = reviewBtnH + subBtnH + px(10);
+
+        const scoreBoxH = px(m.isShortScreen ? 66 : 80);
+        const showcaseTop = topY + scoreBoxH + px(8);
+        const showcaseH = Math.max(px(185), totalAvailH - scoreBoxH - btnSectionH - px(16));
+
+        // 1. スコアサマリーカード
+        const sg = this.add.graphics();
+        sg.fillStyle(THEME.card, 1);
+        sg.fillRoundedRect(m.colX, topY, m.colW, scoreBoxH, px(8));
+        sg.lineStyle(px(2), THEME.ink, 1);
+        sg.strokeRoundedRect(m.colX, topY, m.colW, scoreBoxH, px(8));
+
+        makeCrispText(this, m.colX + px(14), topY + Math.round(scoreBoxH * 0.30), '総合獲得スコア', {
+          fontSizeCss: 12,
+          fontStyle: 'bold',
+          color: THEME.mutedHex
+        }).setOrigin(0, 0.5);
+
+        makeCrispText(this, m.colX + px(14), topY + Math.round(scoreBoxH * 0.68), `${info.totalScore.toLocaleString()} pt`, {
+          fontFamily: THEME.fontSerif,
+          fontSizeCss: m.isShortScreen ? 23 : 28,
+          fontStyle: 'bold',
+          color: THEME.inkHex
+        }).setOrigin(0, 0.5);
+
+        makeCrispText(this, m.colX + m.colW - px(14), topY + Math.round(scoreBoxH * 0.34), `正解：${info.correctCount} / ${GAME_BALANCE.totalQuestions} 問`, {
+          fontSizeCss: m.isCompactMobile ? 14.5 : 16,
+          fontStyle: 'bold',
+          color: THEME.tealHex
+        }).setOrigin(1, 0.5);
+
+        makeCrispText(this, m.colX + m.colW - px(14), topY + Math.round(scoreBoxH * 0.70), `最大連続コンボ：${info.maxCombo}`, {
+          fontSizeCss: 12.5,
+          color: THEME.mutedHex
+        }).setOrigin(1, 0.5);
+
+        // 2. 鉱物鑑定ショーケースカード
+        const cg = this.add.graphics();
+        cg.fillStyle(0x191f1d, 1);
+        cg.fillRoundedRect(m.colX, showcaseTop, m.colW, showcaseH, px(8));
+        cg.lineStyle(px(2.5), rStyle.border, 1);
+        cg.strokeRoundedRect(m.colX, showcaseTop, m.colW, showcaseH, px(8));
+
+        // レア度バッジ
+        const badgeW = px(128);
+        const badgeH = px(25);
+        cg.fillStyle(rStyle.bg, 1);
+        cg.fillRoundedRect(m.colX + px(12), showcaseTop + px(10), badgeW, badgeH, px(4));
+        cg.lineStyle(px(1.5), rStyle.border, 1);
+        cg.strokeRoundedRect(m.colX + px(12), showcaseTop + px(10), badgeW, badgeH, px(4));
+
+        makeCrispText(this, m.colX + px(12) + Math.floor(badgeW / 2), showcaseTop + px(10) + Math.floor(badgeH / 2), rStyle.label, {
+          fontSizeCss: 12.5,
+          fontStyle: 'bold',
+          color: rStyle.text
+        }).setOrigin(0.5, 0.5);
+
+        makeCrispText(this, m.colX + m.colW - px(12), showcaseTop + px(10) + Math.floor(badgeH / 2), '【鑑定鉱物標本】', {
+          fontSizeCss: 12,
+          color: '#b8c2be'
+        }).setOrigin(1, 0.5);
+
+        // 鉱物ドット絵ステージ位置とサイズ計算（192pxテクスチャ基準）
+        const textReserveBottom = px(68);
+        const topHeaderReserve = px(40);
+        const stageAvailH = Math.max(px(64), showcaseH - topHeaderReserve - textReserveBottom);
+        const gemCenterY = showcaseTop + topHeaderReserve + Math.floor(stageAvailH / 2);
+        const targetGemCanvasPx = Math.min(px(136), Math.floor(stageAvailH * 0.92));
+        this.baseGemScale = targetGemCanvasPx / 192;
+
+        this.haloCircle = this.add.circle(m.centerX, gemCenterY, Math.floor(targetGemCanvasPx * 0.52), rStyle.border, 0.14);
+        this.tweens.add({
+          targets: this.haloCircle,
+          scale: { from: 0.92, to: 1.12 },
+          alpha: { from: 0.10, to: 0.23 },
+          yoyo: true,
+          repeat: -1,
+          duration: 1400,
+          ease: 'Sine.easeInOut'
+        });
+
+        this.mineralSprite = this.add.image(m.centerX, gemCenterY, this.frameKeys[0]);
+        this.mineralSprite.setScale(this.baseGemScale);
+
+        this.sparkles = [];
+        for (let i = 0; i < 14; i++) {
+          const sp = this.createSparkleStar(m.centerX, gemCenterY, Math.floor(targetGemCanvasPx * 0.72));
+          this.sparkles.push(sp);
         }
 
-        create() {
-          const { width, height } = this.scale;
-          drawPaperBackground(this);
-          drawBlackHeader(this);
+        const nameY = showcaseTop + showcaseH - px(48);
+        const nameTxt = makeCrispText(this, m.centerX, nameY, mineral.name, {
+          fontFamily: THEME.fontSerif,
+          fontSizeCss: m.isShortScreen ? 20 : 24,
+          fontStyle: 'bold',
+          color: '#fff9eb',
+          align: 'center'
+        }).setOrigin(0.5, 0.5);
+        fitTextWidth(nameTxt, m.colW - px(24), 15);
 
-          const res = AppState.lastResult;
-          const mineral = res.mineral;
-          const rMeta = RARITY_META[mineral.rarity];
+        makeCrispText(this, m.centerX, showcaseTop + showcaseH - px(20), mineral.desc, {
+          fontSizeCss: m.isShortScreen ? 11.5 : 12.5,
+          color: '#d2dbd7',
+          align: 'center',
+          lineSpacingCss: 3,
+          wrapWidthCss: m.colCssW - 24
+        }).setOrigin(0.5, 0.5);
 
-          sfx.playGemReveal(mineral.rarity);
-
-          const scoreBoxY = 148;
-          this.add.rectangle(width / 2, scoreBoxY, width - 68, 106, 0xfbf9f4)
-            .setStrokeStyle(3, 0x1f2421);
-
-          addSharpText(this, width / 2, scoreBoxY - 24, `総合スコア: ${res.score.toLocaleString()} pt`, {
-            fontSize: '28px',
-            fontStyle: 'bold',
-            color: '#c83e2b'
-          }).setOrigin(0.5);
-
-          addSharpText(
-            this,
-            width / 2,
-            scoreBoxY + 22,
-            `正解数: ${res.correctCount} / ${GAME_BALANCE.totalQuestions} 問   ｜   平均回答: ${res.avgSec.toFixed(1)} 秒   ｜   最大連続正解: ${res.maxCombo}`,
-            {
-              fontSize: '15px',
-              fontStyle: 'bold',
-              color: '#2b302c'
-            }
-          ).setOrigin(0.5);
-
-          const stageY = 398;
-          const stageH = 340;
-          this.add.rectangle(width / 2 + 5, stageY + 5, width - 68, stageH, 0x2b302c);
-          this.add.rectangle(width / 2, stageY, width - 68, stageH, 0x161a1d)
-            .setStrokeStyle(3, 0x1f2421);
-
-          this.add.rectangle(width / 2, stageY, width - 84, stageH - 16)
-            .setStrokeStyle(1, 0x8d7748);
-
-          this.haloGraphics = this.add.graphics().setPosition(width / 2, stageY - 24);
-          this.drawHaloRays(rMeta.glow);
-
-          const badgeY = stageY - 132;
-          const rarityBox = this.add.rectangle(width / 2, badgeY, 276, 36, Phaser.Display.Color.HexStringToColor(rMeta.badgeBg).color)
-            .setStrokeStyle(2, Phaser.Display.Color.HexStringToColor(rMeta.border).color);
-          const rarityTxt = addSharpText(this, width / 2, badgeY, `RARITY : ${rMeta.label}  （${rMeta.title}）`, {
-            fontSize: '15px',
-            fontStyle: 'bold',
-            color: rMeta.color
-          }).setOrigin(0.5);
-
-          this.tweens.add({
-            targets: [rarityBox, rarityTxt],
-            scaleX: 1.04,
-            scaleY: 1.04,
-            yoyo: true,
-            repeat: -1,
-            duration: 900,
-            ease: 'Sine.easeInOut'
-          });
-
-          const frameKeys = ensureMineralTextures(this, mineral);
-          const animKey = `spin_${mineral.id}`;
-          if (!this.anims.exists(animKey)) {
-            this.anims.create({
-              key: animKey,
-              frames: frameKeys.map(k => ({ key: k })),
-              frameRate: 8,
-              repeat: -1
-            });
+        // 3. アクションボタン群
+        const reviewBtnY = showcaseTop + showcaseH + px(8) + Math.floor(reviewBtnH / 2);
+        createStyledButton(this, m.centerX, reviewBtnY, m.colW, reviewBtnH, {
+          label: '全12問の回答結果・解説を見る',
+          fillColor: THEME.ochre,
+          shadowColor: 0x7d5d1b,
+          fontSizeCss: m.isCompactMobile ? 16 : 17.5,
+          onClick: () => {
+            sfx.playTap();
+            openReviewModal();
           }
+        });
 
-          this.gemSprite = this.add.sprite(width / 2, stageY - 22, frameKeys[0]).setScale(1.18);
-          this.gemSprite.play(animKey);
+        const subRowY = reviewBtnY + Math.floor(reviewBtnH / 2) + px(8) + Math.floor(subBtnH / 2);
+        const halfGap = px(10);
+        const halfW = Math.floor((m.colW - halfGap) / 2);
 
-          if (this.game.renderer.type === Phaser.WEBGL && typeof this.gemSprite.enableFilters === 'function') {
-            try {
-              this.gemSprite.enableFilters();
-              if (this.gemSprite.filters && this.gemSprite.filters.internal && typeof this.gemSprite.filters.internal.addGlow === 'function') {
-                this.gemSprite.filters.internal.addGlow(rMeta.glow, 3.5, 0, 1, false, 8, 8);
-              }
-            } catch (_) {
-              // Canvasフォールバック時はスキップ
-            }
+        createStyledButton(this, m.colX + Math.floor(halfW / 2), subRowY, halfW, subBtnH, {
+          label: '同じ単元で再挑戦',
+          fillColor: THEME.teal,
+          shadowColor: THEME.tealDark,
+          fontSizeCss: m.isCompactMobile ? 14 : 15.5,
+          onClick: () => {
+            sfx.playStart();
+            this.scene.start('QuizScene', { sectionId: info.sectionId });
           }
+        });
 
-          this.tweens.add({
-            targets: this.gemSprite,
-            y: stageY - 30,
-            yoyo: true,
-            repeat: -1,
-            duration: 1400,
-            ease: 'Sine.easeInOut'
-          });
-
-          this.sparkleTimer = this.time.addEvent({
-            delay: 230,
-            loop: true,
-            callback: () => this.spawnGemSparkle(width / 2, stageY - 24, rMeta.glow)
-          });
-
-          addSharpText(this, width / 2, stageY + 104, mineral.name, {
-            fontSize: '26px',
-            fontStyle: 'bold',
-            color: '#f7f4ed'
-          }).setOrigin(0.5);
-
-          addSharpText(this, width / 2, stageY + 136, `— ${mineral.en} —`, {
-            fontSize: '15px',
-            color: '#cbd5e1'
-          }).setOrigin(0.5);
-
-          createInkButton(
-            this,
-            width / 2,
-            height - 134,
-            width - 72,
-            58,
-            `全${GAME_BALANCE.totalQuestions}問の回答結果・解説を見る`,
-            '各問題の正誤と根拠条文・解説を一覧で確認',
-            0x1d5c63,
-            '#ffffff',
-            () => openReviewModal(res)
-          );
-
-          const halfW = (width - 88) / 2;
-          createInkButton(
-            this,
-            36 + halfW / 2,
-            height - 62,
-            halfW,
-            48,
-            '同じ単元で再挑戦',
-            null,
-            0xc83e2b,
-            '#ffffff',
-            () => this.scene.start('QuizScene')
-          );
-
-          createInkButton(
-            this,
-            width - 36 - halfW / 2,
-            height - 62,
-            halfW,
-            48,
-            '単元選択へ戻る',
-            null,
-            0xeae4d7,
-            '#1f2421',
-            () => this.scene.start('TitleScene')
-          );
-        }
-
-        drawHaloRays(glowColor) {
-          this.haloGraphics.clear();
-          this.haloGraphics.lineStyle(2, glowColor, 0.25);
-          this.haloGraphics.strokeCircle(0, 0, 88);
-          this.haloGraphics.lineStyle(1, glowColor, 0.18);
-          for (let i = 0; i < 12; i++) {
-            const a = (Math.PI * 2 * i) / 12;
-            this.haloGraphics.lineBetween(
-              Math.cos(a) * 56,
-              Math.sin(a) * 56,
-              Math.cos(a) * 102,
-              Math.sin(a) * 102
-            );
+        createStyledButton(this, m.colX + halfW + halfGap + Math.floor(halfW / 2), subRowY, halfW, subBtnH, {
+          label: 'タイトルへ戻る',
+          fillColor: 0x525955,
+          shadowColor: 0x323734,
+          fontSizeCss: m.isCompactMobile ? 14 : 15.5,
+          onClick: () => {
+            sfx.playTap();
+            this.scene.start('TitleScene');
           }
-        }
+        });
+      }
 
-        spawnGemSparkle(cx, cy, tintHex) {
+      createSparkleStar(cx, cy, radius) {
+        const g = this.add.graphics();
+        g.fillStyle(0xffffff, 1);
+        g.fillRect(-px(5), -px(1), px(10), px(2));
+        g.fillRect(-px(1), -px(5), px(2), px(10));
+        g.fillStyle(0xfff2a6, 1);
+        g.fillRect(-px(2), -px(2), px(4), px(4));
+
+        const resetSparkle = () => {
           const ang = Math.random() * Math.PI * 2;
-          const rad = Phaser.Math.Between(32, 92);
-          const x = cx + Math.cos(ang) * rad;
-          const y = cy + Math.sin(ang) * rad * 0.85;
-          const sp = this.add.image(x, y, 'pixel_star')
-            .setTint(Math.random() > 0.35 ? 0xffffff : tintHex)
-            .setScale(0.2);
+          const r = radius * (0.35 + Math.random() * 0.72);
+          g.x = cx + Math.cos(ang) * r;
+          g.y = cy + Math.sin(ang) * r * 0.85;
+          g.setScale(0.1).setAlpha(0);
 
           this.tweens.add({
-            targets: sp,
-            scaleX: Phaser.Math.FloatBetween(0.7, 1.25),
-            scaleY: Phaser.Math.FloatBetween(0.7, 1.25),
-            angle: 90,
+            targets: g,
+            scale: { from: 0.2, to: 0.85 + Math.random() * 0.55 },
+            alpha: { from: 0, to: 0.95 },
+            y: g.y - px(10),
+            duration: 420 + Math.random() * 380,
             yoyo: true,
-            duration: 380,
-            onComplete: () => sp.destroy()
+            delay: Math.random() * 900,
+            onComplete: () => {
+              if (g.scene) resetSparkle();
+            }
           });
-        }
+        };
 
-        update(_, delta) {
-          if (this.haloGraphics) {
-            this.haloGraphics.rotation += delta * 0.00035;
-          }
-        }
+        resetSparkle();
+        return g;
       }
 
-      /* =========================================================================
-       * 9. 解説一覧DOMモーダル制御 ＆ Phaser 4 起動
-       * ========================================================================= */
-      const modalEl = document.getElementById('review-modal');
-      const summaryEl = document.getElementById('review-summary-bar');
-      const listEl = document.getElementById('review-list');
-      const closeBtnEl = document.getElementById('review-close-btn');
+      update(time, delta) {
+        if (!this.mineralSprite || !this.frameKeys || this.frameKeys.length === 0) return;
 
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
+        this.rotAngle += (delta / 1000) * 1.65;
+        const cosVal = Math.cos(this.rotAngle);
+        const absCos = Math.abs(cosVal);
+
+        const pseudoWidthScale = (0.32 + 0.68 * absCos) * (cosVal >= 0 ? 1 : -1);
+        this.mineralSprite.scaleX = this.baseGemScale * pseudoWidthScale;
+        this.mineralSprite.scaleY = this.baseGemScale * (1 + Math.sin(this.rotAngle * 0.8) * 0.03);
+
+        const norm = ((this.rotAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const frameIdx = Math.floor((norm / (Math.PI * 2)) * this.frameKeys.length) % this.frameKeys.length;
+        this.mineralSprite.setTexture(this.frameKeys[frameIdx]);
       }
+    }
 
-      function openReviewModal(result) {
-        summaryEl.innerHTML =
-          `<span>正解: ${result.correctCount} / ${GAME_BALANCE.totalQuestions} 問</span>` +
-          `<span>総合得点: ${result.score.toLocaleString()} pt</span>` +
-          `<span>鑑定鉱物: [${escapeHtml(result.mineral.rarity)}] ${escapeHtml(result.mineral.name)}</span>`;
+    /**
+     * ============================================================================
+     * 13. アプリケーション起動（Webフォント待機 ＋ 高解像度 RESIZE 同期）
+     * ============================================================================
+     */
+    async function bootGame() {
+      // Webフォント読込による文字幅ズレを防ぐ（最大1.2秒待機でフォールバック）
+      const fontReadyPromise = (document.fonts && document.fonts.ready)
+        ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))])
+        : Promise.resolve();
 
-        listEl.innerHTML = result.history.map(item => {
-          const correctMark = item.correctAnswer ? '○' : '×';
-          const userMark = item.isTimeout
-            ? '時間切れ'
-            : (item.userAnswer ? '○' : '×');
-          const statusClass = item.isCorrect ? 'correct' : 'wrong';
-          const badgeClass = item.isCorrect ? 'ok' : 'ng';
-          const badgeLabel = item.isCorrect ? '正解' : '不正解';
+      await Promise.all([loadQuestionsJson(), fontReadyPromise]);
 
-          return `
-            <div class="review-item ${statusClass}">
-              <div class="review-meta">
-                <span>
-                  <span class="badge-judge ${badgeClass}">${badgeLabel}</span>
-                  &nbsp;第${item.num}問 【${escapeHtml(item.sectionName)}】 <small style="color:#6b726e;">(ID: ${escapeHtml(item.id || '-')})</small>
-                </span>
-                <span>あなたの回答: <strong>${userMark}</strong> ／ 正解: <strong>${correctMark}</strong> （${item.spentSec.toFixed(1)}秒）</span>
-              </div>
-              <p class="review-q">${escapeHtml(item.q)}</p>
-              <p class="review-exp"><strong>【解説】</strong>${escapeHtml(item.exp)}</p>
-            </div>
-          `;
-        }).join('');
+      const vp = getViewportRawSize();
 
-        modalEl.classList.add('is-open');
-        listEl.scrollTop = 0;
-      }
-
-      closeBtnEl.addEventListener('click', () => {
-        sfx.playClick();
-        modalEl.classList.remove('is-open');
-      });
-
-      modalEl.addEventListener('click', (e) => {
-        if (e.target === modalEl) {
-          modalEl.classList.remove('is-open');
-        }
-      });
-
-      const gameConfig = {
+      const config = {
         type: Phaser.AUTO,
         parent: 'game-container',
-        width: 640,
-        height: 820,
         backgroundColor: '#f4f1ea',
+        scale: {
+          mode: Phaser.Scale.NONE, // 自前でDPR倍のネイティブ高解像度リサイズを制御（CSS 100%フィットと完全同期）
+          autoCenter: Phaser.Scale.NO_CENTER,
+          width: vp.canvasW,
+          height: vp.canvasH
+        },
         render: {
           antialias: true,
+          pixelArt: false,
           roundPixels: true
         },
-        scale: {
-          mode: Phaser.Scale.FIT,
-          autoCenter: Phaser.Scale.CENTER_BOTH
-        },
-        scene: [BootScene, TitleScene, QuizScene, ResultScene]
+        scene: [TitleScene, QuizScene, ResultScene]
       };
 
-      new Phaser.Game(gameConfig);
-    })();
+      const game = new Phaser.Game(config);
+
+      // 画面リサイズ・スマホ回転時に高精細DPRサイズを再計算して全要素を即座に再レイアウト
+      let resizeRaf = null;
+      const syncViewportSize = () => {
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => {
+          if (!game || !game.scale) return;
+          const next = getViewportRawSize();
+          if (game.scale.width !== next.canvasW || game.scale.height !== next.canvasH) {
+            game.scale.resize(next.canvasW, next.canvasH);
+          }
+        });
+      };
+
+      window.addEventListener('resize', syncViewportSize);
+      window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 120));
+    }
+
+    window.addEventListener('DOMContentLoaded', bootGame);
   </script>
 </body>
 </html>
