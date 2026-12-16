@@ -1,0 +1,1885 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>マンション管理士○×道場</title>
+  <style>
+    :root {
+      --paper-bg: #f4f1ea;
+      --paper-sub: #eae4d7;
+      --ink-main: #1f2421;
+      --ink-sub: #545b56;
+      --accent-teal: #1d5c63;
+      --accent-vermilion: #c83e2b;
+      --border-strong: #2b302c;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #1b1e1c;
+      font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+      color: var(--ink-main);
+    }
+
+    #app-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-image:
+        radial-gradient(#2d332f 1px, transparent 1px),
+        radial-gradient(#252a27 1px, #1b1e1c 1px);
+      background-size: 24px 24px;
+      background-position: 0 0, 12px 12px;
+    }
+
+    #game-container {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.55);
+    }
+
+    /* 全問終了後の解説オーバーレイ */
+    #review-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(18, 21, 19, 0.82);
+      padding: 14px;
+    }
+
+    #review-modal.is-open {
+      display: flex;
+    }
+
+    .review-sheet {
+      width: min(760px, 100%);
+      max-height: 90vh;
+      background: var(--paper-bg);
+      border: 3px solid var(--border-strong);
+      box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .review-header {
+      padding: 14px 18px;
+      background: var(--border-strong);
+      color: #f7f4ed;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .review-header h2 {
+      margin: 0;
+      font-size: 1.08rem;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+    }
+
+    .review-close-btn {
+      appearance: none;
+      border: 2px solid #f7f4ed;
+      background: var(--accent-vermilion);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 6px 14px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .review-close-btn:active {
+      transform: translateY(1px);
+    }
+
+    .review-summary-bar {
+      padding: 10px 18px;
+      background: var(--paper-sub);
+      border-bottom: 2px solid var(--border-strong);
+      font-size: 0.9rem;
+      font-weight: 700;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      color: var(--ink-main);
+    }
+
+    .review-list {
+      padding: 14px 18px 22px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      user-select: text;
+    }
+
+    .review-item {
+      background: #fbf9f4;
+      border: 2px solid #beb7a6;
+      border-left-width: 7px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    .review-item.correct {
+      border-left-color: var(--accent-teal);
+    }
+
+    .review-item.wrong {
+      border-left-color: var(--accent-vermilion);
+    }
+
+    .review-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .badge-judge {
+      display: inline-block;
+      padding: 2px 8px;
+      color: #fff;
+      font-size: 0.78rem;
+    }
+
+    .badge-judge.ok {
+      background: var(--accent-teal);
+    }
+
+    .badge-judge.ng {
+      background: var(--accent-vermilion);
+    }
+
+    .review-q {
+      margin: 6px 0 8px;
+      font-size: 0.95rem;
+      line-height: 1.55;
+      color: var(--ink-main);
+      font-weight: 700;
+    }
+
+    .review-exp {
+      margin: 0;
+      padding-top: 8px;
+      border-top: 1px dashed #c8c1b0;
+      font-size: 0.88rem;
+      line-height: 1.65;
+      color: #363c38;
+    }
+
+    #hidden-json-input {
+      display: none;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/4.3.0/phaser.min.js"></script>
+  <!--
+    file:// 直開きでもブラウザのCORS制限を受けずに同ディレクトリから自動読込するためのscriptタグ。
+    同じフォルダに questions.js (先頭が window.QUIZ_DATA = { ... }; のファイル) があれば即座に自動読込されます。
+    存在しなくてもエラーで止まらないようになっています。
+  -->
+  <script src="./questions.js"></script>
+</head>
+<body>
+  <div id="app-wrapper">
+    <div id="game-container"></div>
+  </div>
+
+  <input type="file" id="hidden-json-input" accept=".json,.js,application/json,text/javascript" />
+
+  <div id="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-modal-title">
+    <div class="review-sheet">
+      <div class="review-header">
+        <h2 id="review-modal-title">回答結果・解説一覧</h2>
+        <button type="button" class="review-close-btn" id="review-close-btn">結果画面へ戻る</button>
+      </div>
+      <div class="review-summary-bar" id="review-summary-bar"></div>
+      <div class="review-list" id="review-list"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================================
+       * ★ ゲームバランス・表示設定パラメーター（ここを書き換えて調整できます）
+       * ========================================================================= */
+      const GAME_BALANCE = {
+        // 同じディレクトリに置く問題ファイルパス（fetch可能な環境用）
+        jsonFilePath: './questions.json',
+
+        // 一度選択した questions.json をブラウザに記憶して次回以降自動起動するための保存キー
+        localStorageCacheKey: 'mankan_quiz_cached_json_v1',
+
+        // ヘッダーの黒い帯に表示するタイトル文字列
+        headerTitle: 'マンション管理士○×道場',
+
+        // 1プレイあたりの出題数
+        totalQuestions: 12,
+
+        // 1問あたりの制限時間（秒）
+        timeLimitSec: 10.0,
+
+        // 残り何秒以下になったらゲージ振動＆赤枠点滅の緊迫演出を始めるか（秒）
+        dangerThresholdSec: 3.0,
+
+        // 回答してから次の問題へ切り替わるまでの待機時間（ミリ秒）
+        transitionDelayMs: 620,
+
+        // 得点計算パラメーター
+        scoring: {
+          basePoint: 500,        // 1問正解ごとの基礎点
+          maxSpeedBonus: 300,    // 即答時の最大タイムボーナス（残り時間割合に応じて付与）
+          comboStepBonus: 80,    // 連続正解数 × この数値 をコンボボーナスとして加算
+          maxComboBonus: 800     // 1問あたりのコンボボーナスの上限値
+        },
+
+        // テキスト描画の内部解像度倍率（デスクトップ拡大時でも文字をくっきり鮮明にする）
+        textResolution: Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio || 2))),
+
+        // 獲得スコアに応じた鉱物レアリティの出現重みテーブル（上から順にスコア閾値を判定）
+        rarityRollTable: [
+          { minScore: 9800, weights: { SSS: 36, SS: 36, S: 20, A:  8, B:  0, N:  0 } },
+          { minScore: 8200, weights: { SSS: 15, SS: 32, S: 33, A: 15, B:  5, N:  0 } },
+          { minScore: 6500, weights: { SSS:  5, SS: 16, S: 34, A: 30, B: 12, N:  3 } },
+          { minScore: 4600, weights: { SSS:  1, SS:  6, S: 18, A: 35, B: 28, N: 12 } },
+          { minScore: 2500, weights: { SSS:  0, SS:  2, S:  8, A: 22, B: 40, N: 28 } },
+          { minScore:    0, weights: { SSS:  0, SS:  0, S:  2, A: 10, B: 33, N: 55 } }
+        ]
+      };
+
+      /* =========================================================================
+       * 1. 25種類の鉱物データ定義 ＆ WebAudio効果音
+       * ========================================================================= */
+      const FONT_MAIN = '"BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif';
+
+      function addSharpText(scene, x, y, content, style = {}) {
+        const mergedStyle = Object.assign({
+          fontFamily: FONT_MAIN,
+          padding: { x: 2, y: 3 }
+        }, style);
+        const txt = scene.add.text(x, y, content, mergedStyle);
+        if (typeof txt.setResolution === 'function') {
+          txt.setResolution(GAME_BALANCE.textResolution);
+        } else if (txt.style && typeof txt.style.setResolution === 'function') {
+          txt.style.setResolution(GAME_BALANCE.textResolution);
+        }
+        return txt;
+      }
+
+      const MINERALS = [
+        // SSS (2種)
+        { id: 'diamond', name: 'ダイヤモンド', en: 'Diamond', rarity: 'SSS', shape: 'octa', colors: ['#ffffff', '#e0f7ff', '#9be4ff', '#4fb3e8', '#1d4f7a'] },
+        { id: 'alexandrite', name: 'アレキサンドライト', en: 'Alexandrite', rarity: 'SSS', shape: 'emerald', colors: ['#f2e6ff', '#27b38a', '#9c2f7a', '#1b6e58', '#3c1438'] },
+        // SS (3種)
+        { id: 'ruby', name: 'ルビー', en: 'Ruby', rarity: 'SS', shape: 'cushion', colors: ['#ffd6e0', '#ff4d6d', '#d90429', '#9b001e', '#4a0010'] },
+        { id: 'sapphire', name: 'サファイア', en: 'Sapphire', rarity: 'SS', shape: 'cushion', colors: ['#dbeafe', '#60a5fa', '#2563eb', '#1e3a8a', '#0f1d4a'] },
+        { id: 'emerald', name: 'エメラルド', en: 'Emerald', rarity: 'SS', shape: 'emerald', colors: ['#d8f3dc', '#52b788', '#1b9aaa', '#136f50', '#083b2a'] },
+        // S (5種)
+        { id: 'opal', name: 'プレシャスオパール', en: 'Opal', rarity: 'S', shape: 'cabochon', colors: ['#ffffff', '#ffadad', '#a0e7e5', '#b4f8c8', '#5e6472'] },
+        { id: 'tanzanite', name: 'タンザナイト', en: 'Tanzanite', rarity: 'S', shape: 'prism', colors: ['#e0e7ff', '#818cf8', '#4f46e5', '#3730a3', '#1e1b4b'] },
+        { id: 'aquamarine', name: 'アクアマリン', en: 'Aquamarine', rarity: 'S', shape: 'emerald', colors: ['#ecfeff', '#a5f3fc', '#22d3ee', '#0891b2', '#164e63'] },
+        { id: 'topaz', name: 'インペリアルトパーズ', en: 'Imperial Topaz', rarity: 'S', shape: 'prism', colors: ['#fff3cd', '#ffbe5c', '#f58220', '#c45100', '#5e2400'] },
+        { id: 'tourmaline', name: 'パライバトルマリン', en: 'Paraiba Tourmaline', rarity: 'S', shape: 'prism', colors: ['#e0fbfc', '#56f0de', '#00bfa5', '#00796b', '#003d33'] },
+        // A (5種)
+        { id: 'amethyst', name: 'アメジスト', en: 'Amethyst', rarity: 'A', shape: 'cluster', colors: ['#f3e8ff', '#c084fc', '#9333ea', '#6b21a8', '#3b0764'] },
+        { id: 'garnet', name: 'ガーネット', en: 'Garnet', rarity: 'A', shape: 'octa', colors: ['#ffccd5', '#e5383b', '#a4161a', '#660708', '#370617'] },
+        { id: 'peridot', name: 'ペリドット', en: 'Peridot', rarity: 'A', shape: 'cushion', colors: ['#f4fce3', '#c0eb75', '#82c91e', '#5c940d', '#2b4a05'] },
+        { id: 'spinel', name: 'レッドスピネル', en: 'Spinel', rarity: 'A', shape: 'octa', colors: ['#ffe3ec', '#ff6b9d', '#e01e5a', '#9e0b3b', '#4d041d'] },
+        { id: 'zircon', name: 'ブルージルコン', en: 'Zircon', rarity: 'A', shape: 'octa', colors: ['#e3fafc', '#66d9e8', '#15aabf', '#0b7285', '#063944'] },
+        // B (5種)
+        { id: 'lapis', name: 'ラピスラズリ', en: 'Lapis Lazuli', rarity: 'B', shape: 'cabochon', colors: ['#facc15', '#3b82f6', '#1d4ed8', '#1e3a8a', '#0f172a'] },
+        { id: 'turquoise', name: 'ターコイズ', en: 'Turquoise', rarity: 'B', shape: 'cabochon', colors: ['#d1fae5', '#4ad8c7', '#149e94', '#0f6a66', '#2c2520'] },
+        { id: 'malachite', name: 'マラカイト（孔雀石）', en: 'Malachite', rarity: 'B', shape: 'cabochon', colors: ['#b7efc5', '#4ad66d', '#208b3a', '#155d27', '#0a3214'] },
+        { id: 'fluorite', name: 'フローライト（蛍石）', en: 'Fluorite', rarity: 'B', shape: 'octa', colors: ['#e0fbfc', '#72efdd', '#7400b8', '#4ea8de', '#240046'] },
+        { id: 'moonstone', name: 'ムーンストーン', en: 'Moonstone', rarity: 'B', shape: 'cabochon', colors: ['#ffffff', '#dbeafe', '#bfdbfe', '#93a8c7', '#475569'] },
+        // N (5種)
+        { id: 'quartz', name: '水晶（クリスタル）', en: 'Rock Crystal', rarity: 'N', shape: 'cluster', colors: ['#ffffff', '#f1f5f9', '#cbd5e1', '#94a3b8', '#475569'] },
+        { id: 'citrine', name: 'シトリン（黄水晶）', en: 'Citrine', rarity: 'N', shape: 'cluster', colors: ['#fef9c3', '#fde047', '#eab308', '#a16207', '#422006'] },
+        { id: 'pyrite', name: 'パイライト（黄鉄鉱）', en: 'Pyrite', rarity: 'N', shape: 'cube', colors: ['#fef3c7', '#e5c158', '#b38f32', '#785f1e', '#382c0d'] },
+        { id: 'obsidian', name: 'オブシディアン（黒曜石）', en: 'Obsidian', rarity: 'N', shape: 'cube', colors: ['#cbd5e1', '#64748b', '#334155', '#1e293b', '#090d14'] },
+        { id: 'hematite', name: 'ヘマタイト（赤鉄鉱）', en: 'Hematite', rarity: 'N', shape: 'cube', colors: ['#f1f5f9', '#94a3b8', '#52525b', '#27272a', '#7f1d1d'] }
+      ];
+
+      const RARITY_META = {
+        SSS: { label: 'SSS', title: '神話級・至高結晶', color: '#b45309', badgeBg: '#fef3c7', border: '#b45309', glow: 0xffd166 },
+        SS:  { label: 'SS',  title: '特級・三大貴石級', color: '#be123c', badgeBg: '#ffe4e6', border: '#9f1239', glow: 0xff5d8f },
+        S:   { label: 'S',   title: '一級・希少宝石',   color: '#0369a1', badgeBg: '#e0f2fe', border: '#075985', glow: 0x4cc9f0 },
+        A:   { label: 'A',   title: '上質・半貴石結晶', color: '#6d28d9', badgeBg: '#ede9fe', border: '#5b21b6', glow: 0xb5838d },
+        B:   { label: 'B',   title: '良質・装飾鉱物',   color: '#15803d', badgeBg: '#dcfce7', border: '#166534', glow: 0x74c69d },
+        N:   { label: 'N',   title: '基本・原石標本',   color: '#374151', badgeBg: '#e5e7eb', border: '#374151', glow: 0xadb5bd }
+      };
+
+      function rollMineralByScore(score) {
+        const row = GAME_BALANCE.rarityRollTable.find(r => score >= r.minScore)
+          || GAME_BALANCE.rarityRollTable[GAME_BALANCE.rarityRollTable.length - 1];
+        const weights = row.weights;
+        const totalWeight = Object.values(weights).reduce((acc, v) => acc + v, 0);
+        let r = Math.random() * totalWeight;
+        let chosenRarity = 'N';
+        for (const [tier, w] of Object.entries(weights)) {
+          if (r < w) {
+            chosenRarity = tier;
+            break;
+          }
+          r -= w;
+        }
+        const candidates = MINERALS.filter(m => m.rarity === chosenRarity);
+        return candidates[Math.floor(Math.random() * candidates.length)];
+      }
+
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+        unlock() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+        tone(freq, duration, type = 'triangle', gainVal = 0.12, delay = 0) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+        playClick() {
+          this.unlock();
+          this.tone(620, 0.06, 'square', 0.06, 0);
+        }
+        playCorrect(combo) {
+          this.unlock();
+          const boost = Math.min(combo * 22, 180);
+          this.tone(660 + boost, 0.11, 'triangle', 0.14, 0);
+          this.tone(880 + boost, 0.18, 'triangle', 0.14, 0.09);
+        }
+        playWrong() {
+          this.unlock();
+          this.tone(220, 0.16, 'sawtooth', 0.11, 0);
+          this.tone(165, 0.24, 'sawtooth', 0.11, 0.12);
+        }
+        playTick(urgent) {
+          if (this.muted || !this.ctx) return;
+          this.tone(urgent ? 940 : 700, 0.05, 'square', urgent ? 0.08 : 0.04, 0);
+        }
+        playGemReveal(rarity) {
+          this.unlock();
+          const notes = (rarity === 'SSS' || rarity === 'SS')
+            ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+            : [440, 554.37, 659.25, 880];
+          notes.forEach((n, idx) => {
+            this.tone(n, 0.22, 'triangle', 0.11, idx * 0.08);
+          });
+        }
+      }
+
+      const sfx = new SoundFX();
+
+      /* =========================================================================
+       * 2. 問題データ読込制御（ランダムID検証・自動補完・questions.js/json対応）
+       * ========================================================================= */
+      const AppState = {
+        bank: null,
+        loadedSourceLabel: '',
+        selectedSectionId: 'ALL',
+        lastResult: null
+      };
+
+      function generateRandomQuestionId(sectionId, seenIds) {
+        let candidate = '';
+        do {
+          const rand = Math.random().toString(36).slice(2, 8);
+          candidate = `${sectionId}_${rand}`;
+        } while (seenIds.has(candidate));
+        return candidate;
+      }
+
+      function validateQuizBank(data) {
+        if (!data || !Array.isArray(data.sections) || data.sections.length === 0) {
+          throw new Error('データ内に sections 配列が見つかりません。');
+        }
+        const seenIds = new Set();
+        let count = 0;
+
+        for (const sec of data.sections) {
+          if (!sec.id || !sec.name || !Array.isArray(sec.questions)) {
+            throw new Error('各単元に id, name, questions が必要です。');
+          }
+          for (const q of sec.questions) {
+            if (typeof q.q !== 'string' || typeof q.a !== 'boolean' || typeof q.exp !== 'string') {
+              throw new Error('各問題には q(文字列), a(真偽値), exp(文字列) が必要です。');
+            }
+            // idが未指定またはマージ時に重複していた場合は、衝突しないランダムIDを自動採番
+            if (typeof q.id !== 'string' || !q.id.trim() || seenIds.has(q.id)) {
+              q.id = generateRandomQuestionId(sec.id, seenIds);
+            }
+            seenIds.add(q.id);
+            count++;
+          }
+        }
+        if (count === 0) {
+          throw new Error('有効な問題が1問も含まれていません。');
+        }
+        return count;
+      }
+
+      function parseFlexibleQuizText(rawText) {
+        const trimmed = String(rawText).trim();
+        try {
+          return JSON.parse(trimmed);
+        } catch (_) {
+          const cleaned = trimmed
+            .replace(/^(?:window\.)?QUIZ_DATA\s*=\s*/, '')
+            .replace(/;\s*$/, '');
+          return JSON.parse(cleaned);
+        }
+      }
+
+      function saveBankToCache(fileName, dataObj) {
+        try {
+          localStorage.setItem(
+            GAME_BALANCE.localStorageCacheKey,
+            JSON.stringify({ fileName, data: dataObj })
+          );
+        } catch (_) {
+          // プライベートブラウズ等でlocalStorage無効の場合は無視
+        }
+      }
+
+      function loadBankFromCache() {
+        try {
+          const raw = localStorage.getItem(GAME_BALANCE.localStorageCacheKey);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.data) {
+            validateQuizBank(parsed.data);
+            return parsed;
+          }
+        } catch (_) {
+          // 破損キャッシュは無視
+        }
+        return null;
+      }
+
+      async function autoLoadQuizBank() {
+        // 1. 同ディレクトリの <script src="./questions.js"> が読み込まれていれば最優先で使用
+        if (window.QUIZ_DATA) {
+          try {
+            validateQuizBank(window.QUIZ_DATA);
+            AppState.bank = window.QUIZ_DATA;
+            AppState.loadedSourceLabel = 'questions.js（自動読込）';
+            return true;
+          } catch (e) {
+            console.warn('questions.js の検証エラー:', e);
+          }
+        }
+
+        // 2. 同ディレクトリの ./questions.json を fetch 試行（サーバー環境等）
+        try {
+          const res = await fetch(GAME_BALANCE.jsonFilePath, { cache: 'no-store' });
+          if (res.ok) {
+            const text = await res.text();
+            const parsed = parseFlexibleQuizText(text);
+            validateQuizBank(parsed);
+            AppState.bank = parsed;
+            AppState.loadedSourceLabel = 'questions.json（自動読込）';
+            saveBankToCache('questions.json', parsed);
+            return true;
+          }
+        } catch (_) {
+          // file:// 環境ではステップ3へ進む
+        }
+
+        // 3. 前回読み込んだ questions.json のキャッシュが localStorage にあれば自動復元
+        const cached = loadBankFromCache();
+        if (cached) {
+          AppState.bank = cached.data;
+          AppState.loadedSourceLabel = `${cached.fileName}（前回読込データを自動復元）`;
+          return true;
+        }
+
+        return false;
+      }
+
+      function pickJsonViaDialog(onSuccess) {
+        const input = document.getElementById('hidden-json-input');
+        input.value = '';
+        input.onchange = (ev) => {
+          const file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = parseFlexibleQuizText(reader.result);
+              validateQuizBank(parsed);
+              AppState.bank = parsed;
+              AppState.loadedSourceLabel = `${file.name}（記憶済・次回から自動起動）`;
+              AppState.selectedSectionId = 'ALL';
+              saveBankToCache(file.name, parsed);
+              onSuccess();
+            } catch (err) {
+              alert('問題ファイルの形式が正しくありません:\n' + err.message);
+            }
+          };
+          reader.readAsText(file, 'utf-8');
+        };
+        input.click();
+      }
+
+      function buildQuestionDeck(sectionId) {
+        const sections = AppState.bank.sections;
+        const pool = [];
+        if (sectionId === 'ALL') {
+          sections.forEach(sec => {
+            sec.questions.forEach(item => {
+              pool.push({ ...item, sectionName: sec.name });
+            });
+          });
+        } else {
+          const target = sections.find(s => s.id === sectionId) || sections[0];
+          target.questions.forEach(item => {
+            pool.push({ ...item, sectionName: target.name });
+          });
+        }
+
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+
+        const total = GAME_BALANCE.totalQuestions;
+        const deck = [];
+        for (let i = 0; i < total; i++) {
+          deck.push(pool[i % pool.length]);
+        }
+        return deck;
+      }
+
+      /* =========================================================================
+       * 3. ドット絵（ピクセルアート）鉱物テクスチャ生成
+       * ========================================================================= */
+      function ensureMineralTextures(scene, mineral) {
+        const frames = 16;
+        const grid = 24;
+        const scale = 6;
+        const size = grid * scale;
+        const frameKeys = [];
+
+        for (let f = 0; f < frames; f++) {
+          const key = `gem_${mineral.id}_${f}`;
+          frameKeys.push(key);
+          if (scene.textures.exists(key)) continue;
+
+          const canvasTex = scene.textures.createCanvas(key, size, size);
+          const ctx = canvasTex.getContext();
+          ctx.imageSmoothingEnabled = false;
+
+          const angle = (f / frames) * Math.PI * 2;
+          const rotSin = Math.sin(angle);
+          const rotCos = Math.cos(angle);
+          const widthFactor = 0.74 + 0.26 * Math.abs(Math.cos(angle * 2));
+          const ridgeShift = rotSin * 3.8;
+          const glintPhase = Math.cos(angle - 0.7);
+
+          const [cHighlight, cLight, cMid, cDark, cOutline] = mineral.colors;
+
+          for (let py = 0; py < grid; py++) {
+            for (let px = 0; px < grid; px++) {
+              const nx = (px - (grid - 1) / 2) / widthFactor;
+              const ny = py - (grid - 1) / 2;
+              let inside = false;
+              let border = false;
+
+              if (mineral.shape === 'octa') {
+                const d = Math.abs(nx) * 1.15 + Math.abs(ny) * 0.95;
+                inside = d <= 9.6;
+                border = inside && d >= 8.3;
+              } else if (mineral.shape === 'emerald') {
+                const ax = Math.abs(nx);
+                const ay = Math.abs(ny);
+                inside = ax <= 7.6 && ay <= 9.6 && (ax + ay) <= 14.2;
+                border = inside && (ax >= 6.5 || ay >= 8.5 || (ax + ay) >= 13.0);
+              } else if (mineral.shape === 'cushion') {
+                const d = Math.pow(Math.abs(nx) / 8.2, 2.4) + Math.pow(Math.abs(ny) / 9.2, 2.4);
+                inside = d <= 1.0;
+                border = inside && d >= 0.76;
+              } else if (mineral.shape === 'cabochon') {
+                const d = (nx * nx) / (8.0 * 8.0) + (ny * ny) / (9.2 * 9.2);
+                inside = d <= 1.0;
+                border = inside && d >= 0.80;
+              } else if (mineral.shape === 'prism') {
+                const ax = Math.abs(nx);
+                const ay = Math.abs(ny);
+                inside = ax <= 6.6 && (ay + ax * 0.55) <= 10.5;
+                border = inside && (ax >= 5.5 || (ay + ax * 0.55) >= 9.3);
+              } else if (mineral.shape === 'cluster') {
+                const c1 = Math.abs(nx) <= 3.1 && ny >= -9.5 && ny <= 8.5 && (Math.abs(nx) + Math.max(0, -ny - 5.5)) <= 4.2;
+                const c2 = Math.abs(nx + 4.2) <= 2.5 && ny >= -4.5 && ny <= 8.5 && (Math.abs(nx + 4.2) + Math.max(0, -ny - 1.5)) <= 3.4;
+                const c3 = Math.abs(nx - 4.2) <= 2.5 && ny >= -3.5 && ny <= 8.5 && (Math.abs(nx - 4.2) + Math.max(0, -ny - 0.5)) <= 3.4;
+                inside = c1 || c2 || c3;
+                if (inside) {
+                  const edgeY = ny >= 7.4 || ny <= -8.4;
+                  const edgeX = Math.abs(nx) >= 5.8 || (Math.abs(Math.abs(nx) - 3.0) < 0.6 && ny < 4);
+                  border = edgeY || edgeX;
+                }
+              } else {
+                const skewY = ny + nx * rotSin * 0.22;
+                const ax = Math.abs(nx);
+                const ay = Math.abs(skewY);
+                inside = ax <= 7.8 && ay <= 7.8;
+                border = inside && (ax >= 6.6 || ay >= 6.6);
+              }
+
+              if (!inside) continue;
+
+              let fill = cMid;
+              if (border) {
+                fill = cOutline;
+              } else {
+                const facetLine = nx - ridgeShift * 0.65;
+                const upperFacet = ny < -2.2 + rotCos * 1.2;
+                const lowerFacet = ny > 3.2;
+                const innerTable = Math.abs(nx) < 3.6 && Math.abs(ny) < 4.2;
+
+                if (mineral.id === 'opal') {
+                  const play = Math.sin(px * 1.3 + angle * 2) + Math.cos(py * 1.1 - angle * 2);
+                  if (play > 1.1) fill = '#ffadad';
+                  else if (play > 0.3) fill = '#a0e7e5';
+                  else if (play > -0.5) fill = '#b4f8c8';
+                  else fill = '#f8fafc';
+                } else if (mineral.id === 'alexandrite') {
+                  const shiftToPurple = rotSin > 0;
+                  if (innerTable) fill = shiftToPurple ? '#d946ef' : '#34d399';
+                  else if (facetLine < 0) fill = shiftToPurple ? '#a21caf' : '#10b981';
+                  else fill = shiftToPurple ? '#581c87' : '#065f46';
+                } else if (mineral.id === 'lapis' && ((px * 7 + py * 13 + f) % 19 === 0)) {
+                  fill = '#facc15';
+                } else {
+                  if (upperFacet && facetLine < 1.5) fill = cLight;
+                  else if (lowerFacet && facetLine > -0.5) fill = cDark;
+                  else if (innerTable) fill = glintPhase > 0.2 ? cLight : cMid;
+                  else fill = facetLine < 0 ? cLight : cDark;
+                }
+
+                const specX = -2.2 + rotSin * 2.5;
+                const specY = -3.2 + rotCos * 1.0;
+                if (Math.abs(nx - specX) <= 1.25 && Math.abs(ny - specY) <= 1.25) {
+                  fill = cHighlight;
+                }
+                if (mineral.shape !== 'cabochon' && Math.abs(Math.abs(nx) - 3.8) < 0.48 && Math.abs(ny) < 4.8 && glintPhase > -0.2) {
+                  fill = cHighlight;
+                }
+              }
+
+              ctx.fillStyle = fill;
+              ctx.fillRect(px * scale, py * scale, scale, scale);
+            }
+          }
+          canvasTex.refresh();
+        }
+
+        if (!scene.textures.exists('pixel_star')) {
+          const starCanvas = scene.textures.createCanvas('pixel_star', 18, 18);
+          const sctx = starCanvas.getContext();
+          sctx.fillStyle = '#ffffff';
+          sctx.fillRect(6, 0, 6, 18);
+          sctx.fillRect(0, 6, 18, 6);
+          starCanvas.refresh();
+        }
+
+        return frameKeys;
+      }
+
+      /* =========================================================================
+       * 4. 共通UI部品ヘルパー
+       * ========================================================================= */
+      function drawPaperBackground(scene) {
+        const { width, height } = scene.scale;
+        const g = scene.add.graphics();
+
+        g.fillStyle(0xf4f1ea, 1);
+        g.fillRect(0, 0, width, height);
+
+        g.lineStyle(1, 0xe2dccd, 1);
+        const step = 28;
+        for (let x = 0; x <= width; x += step) {
+          g.lineBetween(x, 0, x, height);
+        }
+        for (let y = 0; y <= height; y += step) {
+          g.lineBetween(0, y, width, y);
+        }
+
+        g.lineStyle(4, 0x2b302c, 1);
+        g.strokeRect(12, 12, width - 24, height - 24);
+        g.lineStyle(1, 0x2b302c, 1);
+        g.strokeRect(18, 18, width - 36, height - 36);
+        return g;
+      }
+
+      function drawBlackHeader(scene) {
+        const { width } = scene.scale;
+        scene.add.rectangle(width / 2, 58, width - 64, 54, 0x1f2421);
+        addSharpText(scene, width / 2, 58, GAME_BALANCE.headerTitle, {
+          fontSize: '23px',
+          fontStyle: 'bold',
+          color: '#f7f4ed'
+        }).setOrigin(0.5);
+      }
+
+      function createInkButton(scene, x, y, w, h, label, subLabel, fillHex, textHex, onClick) {
+        const container = scene.add.container(x, y);
+
+        const shadow = scene.add.rectangle(4, 4, w, h, 0x1f2421, 1);
+        const bg = scene.add.rectangle(0, 0, w, h, fillHex, 1).setStrokeStyle(3, 0x1f2421);
+
+        const mainTxt = addSharpText(scene, 0, subLabel ? -8 : 0, label, {
+          fontSize: subLabel ? '20px' : '19px',
+          fontStyle: 'bold',
+          color: textHex
+        }).setOrigin(0.5);
+
+        container.add([shadow, bg, mainTxt]);
+
+        if (subLabel) {
+          const subTxt = addSharpText(scene, 0, 15, subLabel, {
+            fontSize: '12px',
+            fontStyle: 'bold',
+            color: textHex
+          }).setOrigin(0.5).setAlpha(0.92);
+          container.add(subTxt);
+        }
+
+        bg.setInteractive({ useHandCursor: true });
+        bg.on('pointerover', () => {
+          bg.setPosition(-1, -1);
+          mainTxt.y = (subLabel ? -8 : 0) - 1;
+        });
+        bg.on('pointerout', () => {
+          bg.setPosition(0, 0);
+          mainTxt.y = subLabel ? -8 : 0;
+        });
+        bg.on('pointerdown', () => {
+          bg.setPosition(2, 2);
+          sfx.playClick();
+          onClick();
+        });
+
+        container.bgRect = bg;
+        container.mainTxt = mainTxt;
+        return container;
+      }
+
+      /* =========================================================================
+       * 5. BootScene（自動読込 ＆ 初回のみのファイル記憶ガイド）
+       * ========================================================================= */
+      class BootScene extends Phaser.Scene {
+        constructor() {
+          super({ key: 'BootScene' });
+        }
+
+        create() {
+          const { width, height } = this.scale;
+          drawPaperBackground(this);
+          drawBlackHeader(this);
+
+          this.loadingMsg = addSharpText(this, width / 2, height / 2 - 20, '問題データを読み込んでいます...', {
+            fontSize: '18px',
+            fontStyle: 'bold',
+            color: '#1f2421'
+          }).setOrigin(0.5);
+
+          autoLoadQuizBank().then((ok) => {
+            if (ok && AppState.bank) {
+              this.scene.start('TitleScene');
+            } else {
+              this.showFirstTimePicker();
+            }
+          });
+        }
+
+        showFirstTimePicker() {
+          const { width, height } = this.scale;
+          this.loadingMsg.destroy();
+
+          this.add.rectangle(width / 2, height / 2 - 30, width - 72, 260, 0xfbf9f4)
+            .setStrokeStyle(3, 0x1f2421);
+
+          addSharpText(this, width / 2, height / 2 - 122, '初回セットアップ（問題データの読込）', {
+            fontSize: '20px',
+            fontStyle: 'bold',
+            color: '#c83e2b'
+          }).setOrigin(0.5);
+
+          addSharpText(
+            this,
+            width / 2,
+            height / 2 - 32,
+            '【方法A】下のボタンから「questions.json」を1回選択してください。\n' +
+            'ブラウザに記憶されるため、次回からはダブルクリックだけで即起動します。\n\n' +
+            '【方法B】同じフォルダに「questions.js」（先頭に window.QUIZ_DATA = \n' +
+            'を付けた形式）を置くと、初回から選択不要で毎回自動読込されます。',
+            {
+              fontSize: '14px',
+              lineSpacing: 8,
+              align: 'left',
+              color: '#1f2421'
+            }
+          ).setOrigin(0.5);
+
+          createInkButton(
+            this,
+            width / 2,
+            height / 2 + 150,
+            width - 92,
+            64,
+            'questions.json を選択して開始（記憶する）',
+            '2回目以降はファイル選択なしで自動的にタイトル画面が開きます',
+            0x1d5c63,
+            '#ffffff',
+            () => {
+              pickJsonViaDialog(() => {
+                this.scene.start('TitleScene');
+              });
+            }
+          );
+        }
+      }
+
+      /* =========================================================================
+       * 6. TitleScene（単元選択・ルール表示）
+       * ========================================================================= */
+      class TitleScene extends Phaser.Scene {
+        constructor() {
+          super({ key: 'TitleScene' });
+        }
+
+        create() {
+          const { width, height } = this.scale;
+          drawPaperBackground(this);
+          drawBlackHeader(this);
+
+          const infoBoxY = 148;
+          this.add.rectangle(width / 2, infoBoxY, width - 72, 86, 0xfbf9f4)
+            .setStrokeStyle(2, 0x2b302c);
+          addSharpText(
+            this,
+            width / 2,
+            infoBoxY,
+            `・全${GAME_BALANCE.totalQuestions}問の○×演習（制限時間は1問${GAME_BALANCE.timeLimitSec}秒／時間切れは不正解）\n` +
+            `・各問回答直後は次問へ進み、${GAME_BALANCE.totalQuestions}問終了後に正誤と解説を一覧表示\n` +
+            `・正解数・回答時間・連続正解ボーナスから得点を算出し、25種の鉱物を鑑定`,
+            {
+              fontSize: '14px',
+              lineSpacing: 6,
+              color: '#262b28'
+            }
+          ).setOrigin(0.5);
+
+          addSharpText(this, 42, 214, '■ 出題単元を選択してください', {
+            fontSize: '16px',
+            fontStyle: 'bold',
+            color: '#1f2421'
+          });
+
+          this.sectionButtons = [];
+          const options = [
+            { id: 'ALL', name: '総合演習（全単元からランダム出題）', count: this.getTotalCount() }
+          ];
+          AppState.bank.sections.forEach(sec => {
+            options.push({
+              id: sec.id,
+              name: sec.name,
+              count: sec.questions.length
+            });
+          });
+
+          const startY = 268;
+          const rowGap = 58;
+          options.slice(0, 6).forEach((opt, idx) => {
+            const y = startY + idx * rowGap;
+            const btn = this.createSectionRow(width / 2, y, width - 76, 46, opt);
+            this.sectionButtons.push(btn);
+          });
+          this.refreshSectionHighlight();
+
+          const loadedLabel = `問題データ: ${AppState.loadedSourceLabel}（全${this.getTotalCount()}問）`;
+          addSharpText(this, width / 2, height - 156, loadedLabel, {
+            fontSize: '13px',
+            fontStyle: 'bold',
+            color: '#1d5c63'
+          }).setOrigin(0.5);
+
+          createInkButton(
+            this,
+            width / 2,
+            height - 102,
+            width - 76,
+            62,
+            `演習スタート（全${GAME_BALANCE.totalQuestions}問）`,
+            'クリック / タップ / 左右矢印キー対応',
+            0xc83e2b,
+            '#ffffff',
+            () => {
+              this.scene.start('QuizScene');
+            }
+          );
+
+          const subBtnW = (width - 92) / 2;
+          createInkButton(
+            this,
+            38 + subBtnW / 2,
+            height - 42,
+            subBtnW,
+            38,
+            'JSON再読込・差替',
+            null,
+            0xeae4d7,
+            '#1f2421',
+            () => {
+              pickJsonViaDialog(() => this.scene.restart());
+            }
+          );
+
+          this.muteBtn = createInkButton(
+            this,
+            width - 38 - subBtnW / 2,
+            height - 42,
+            subBtnW,
+            38,
+            sfx.muted ? '効果音: OFF' : '効果音: ON',
+            null,
+            0xeae4d7,
+            '#1f2421',
+            () => {
+              sfx.muted = !sfx.muted;
+              this.muteBtn.mainTxt.setText(sfx.muted ? '効果音: OFF' : '効果音: ON');
+            }
+          );
+        }
+
+        getTotalCount() {
+          return AppState.bank.sections.reduce((acc, s) => acc + s.questions.length, 0);
+        }
+
+        createSectionRow(x, y, w, h, opt) {
+          const c = this.add.container(x, y);
+          const rect = this.add.rectangle(0, 0, w, h, 0xfbf9f4).setStrokeStyle(2, 0x2b302c);
+          const mark = addSharpText(this, -w / 2 + 18, 0, '○', {
+            fontSize: '18px',
+            fontStyle: 'bold',
+            color: '#1f2421'
+          }).setOrigin(0, 0.5);
+
+          const title = addSharpText(this, -w / 2 + 46, 0, opt.name, {
+            fontSize: '16px',
+            fontStyle: 'bold',
+            color: '#1f2421'
+          }).setOrigin(0, 0.5);
+
+          const countBadge = addSharpText(this, w / 2 - 16, 0, `収録 ${opt.count}問`, {
+            fontSize: '13px',
+            fontStyle: 'bold',
+            color: '#545b56'
+          }).setOrigin(1, 0.5);
+
+          c.add([rect, mark, title, countBadge]);
+          c.optId = opt.id;
+          c.rect = rect;
+          c.mark = mark;
+          c.title = title;
+          c.countBadge = countBadge;
+
+          rect.setInteractive({ useHandCursor: true });
+          rect.on('pointerdown', () => {
+            sfx.playClick();
+            AppState.selectedSectionId = opt.id;
+            this.refreshSectionHighlight();
+          });
+          return c;
+        }
+
+        refreshSectionHighlight() {
+          const validIds = ['ALL', ...AppState.bank.sections.map(s => s.id)];
+          if (!validIds.includes(AppState.selectedSectionId)) {
+            AppState.selectedSectionId = 'ALL';
+          }
+          this.sectionButtons.forEach(btn => {
+            const active = btn.optId === AppState.selectedSectionId;
+            btn.rect.setFillStyle(active ? 0x1d5c63 : 0xfbf9f4);
+            btn.rect.setStrokeStyle(active ? 3 : 2, 0x2b302c);
+            btn.mark.setText(active ? '●' : '○');
+            btn.mark.setColor(active ? '#f9d67a' : '#545b56');
+            btn.title.setColor(active ? '#ffffff' : '#1f2421');
+            btn.countBadge.setColor(active ? '#e2f1f2' : '#545b56');
+          });
+        }
+      }
+
+      /* =========================================================================
+       * 7. QuizScene（タイマーゲージ・危険時演出・ランダム正誤エフェクト）
+       * ========================================================================= */
+      class QuizScene extends Phaser.Scene {
+        constructor() {
+          super({ key: 'QuizScene' });
+        }
+
+        create() {
+          const { width, height } = this.scale;
+          drawPaperBackground(this);
+          drawBlackHeader(this);
+
+          this.deck = buildQuestionDeck(AppState.selectedSectionId);
+          this.qIndex = 0;
+          this.score = 0;
+          this.combo = 0;
+          this.maxCombo = 0;
+          this.correctCount = 0;
+          this.totalAnswerTime = 0;
+          this.history = [];
+          this.answering = false;
+          this.remaining = GAME_BALANCE.timeLimitSec;
+          this.lastWholeSec = Math.ceil(GAME_BALANCE.timeLimitSec);
+
+          if (!this.textures.exists('pixel_star')) {
+            const starCanvas = this.textures.createCanvas('pixel_star', 16, 16);
+            const sctx = starCanvas.getContext();
+            sctx.fillStyle = '#ffffff';
+            sctx.fillRect(5, 0, 6, 16);
+            sctx.fillRect(0, 5, 16, 6);
+            starCanvas.refresh();
+          }
+
+          this.dangerFrame = this.add.graphics();
+          this.dangerFrame.lineStyle(16, 0xd90429, 1);
+          this.dangerFrame.strokeRect(8, 8, width - 16, height - 16);
+          this.dangerFrame.setAlpha(0).setDepth(30);
+
+          this.add.rectangle(width / 2, 104, width - 64, 34, 0xeae4d7)
+            .setStrokeStyle(2, 0x2b302c);
+
+          this.progressText = addSharpText(this, 46, 104, `第 1 / ${GAME_BALANCE.totalQuestions} 問`, {
+            fontSize: '16px',
+            fontStyle: 'bold',
+            color: '#1f2421'
+          }).setOrigin(0, 0.5);
+
+          this.comboText = addSharpText(this, width / 2, 104, '', {
+            fontSize: '15px',
+            fontStyle: 'bold',
+            color: '#c83e2b'
+          }).setOrigin(0.5);
+
+          this.scoreText = addSharpText(this, width - 46, 104, 'SCORE: 0', {
+            fontSize: '16px',
+            fontStyle: 'bold',
+            color: '#1f2421'
+          }).setOrigin(1, 0.5);
+
+          this.gaugeBaseX = width / 2;
+          this.gaugeBaseY = 148;
+          this.gaugeWidth = width - 150;
+          this.gaugeContainer = this.add.container(this.gaugeBaseX, this.gaugeBaseY);
+
+          const gaugeBg = this.add.rectangle(26, 0, this.gaugeWidth, 26, 0x2b302c)
+            .setStrokeStyle(3, 0x1f2421);
+          this.gaugeBar = this.add.graphics();
+          this.timeLabel = addSharpText(this, -width / 2 + 38, 0, `${GAME_BALANCE.timeLimitSec.toFixed(1)}s`, {
+            fontSize: '19px',
+            fontStyle: 'bold',
+            color: '#1f2421'
+          }).setOrigin(0, 0.5);
+
+          this.urgentBadge = addSharpText(this, 26, 0, '急げ！ TIME DANGER!', {
+            fontSize: '13px',
+            fontStyle: 'bold',
+            color: '#ffffff'
+          }).setOrigin(0.5).setAlpha(0);
+
+          this.gaugeContainer.add([gaugeBg, this.gaugeBar, this.timeLabel, this.urgentBadge]);
+
+          this.sectionTagBg = this.add.rectangle(width / 2, 192, 290, 28, 0xeae4d7)
+            .setStrokeStyle(2, 0x2b302c);
+          this.sectionTagText = addSharpText(this, width / 2, 192, '', {
+            fontSize: '14px',
+            fontStyle: 'bold',
+            color: '#1f2421'
+          }).setOrigin(0.5);
+
+          const cardY = 356;
+          const cardH = 278;
+          this.cardShadow = this.add.rectangle(width / 2 + 5, cardY + 5, width - 68, cardH, 0x2b302c);
+          this.cardBg = this.add.rectangle(width / 2, cardY, width - 68, cardH, 0xfbf9f4)
+            .setStrokeStyle(3, 0x1f2421);
+
+          this.questionText = addSharpText(this, width / 2, cardY, '', {
+            fontSize: '22px',
+            fontStyle: 'bold',
+            color: '#1f2421',
+            lineSpacing: 11,
+            wordWrap: { width: width - 120, useAdvancedWrap: true }
+          }).setOrigin(0.5);
+
+          const btnY = 590;
+          const btnW = (width - 96) / 2;
+          const btnH = 124;
+
+          this.btnMaru = this.createAnswerButton(
+            38 + btnW / 2,
+            btnY,
+            btnW,
+            btnH,
+            '○',
+            '正しい (O / ←)',
+            0x1d5c63,
+            () => this.submitAnswer(true, false)
+          );
+
+          this.btnBatsu = this.createAnswerButton(
+            width - 38 - btnW / 2,
+            btnY,
+            btnW,
+            btnH,
+            '×',
+            '誤り (X / →)',
+            0xc83e2b,
+            () => this.submitAnswer(false, false)
+          );
+
+          addSharpText(this, width / 2, height - 34, `回答直後は次問へ進みます（全${GAME_BALANCE.totalQuestions}問終了後に解説一覧を表示）`, {
+            fontSize: '13px',
+            color: '#545b56'
+          }).setOrigin(0.5);
+
+          this.input.keyboard.on('keydown-LEFT', () => this.submitAnswer(true, false));
+          this.input.keyboard.on('keydown-O', () => this.submitAnswer(true, false));
+          this.input.keyboard.on('keydown-RIGHT', () => this.submitAnswer(false, false));
+          this.input.keyboard.on('keydown-X', () => this.submitAnswer(false, false));
+
+          this.fxLayer = this.add.container(0, 0).setDepth(40);
+
+          this.presentQuestion();
+        }
+
+        createAnswerButton(x, y, w, h, symbol, caption, colorHex, handler) {
+          const c = this.add.container(x, y);
+          const shadow = this.add.rectangle(5, 5, w, h, 0x1f2421);
+          const bg = this.add.rectangle(0, 0, w, h, colorHex).setStrokeStyle(3, 0x1f2421);
+          const sym = addSharpText(this, 0, -14, symbol, {
+            fontSize: '54px',
+            fontStyle: 'bold',
+            color: '#ffffff'
+          }).setOrigin(0.5);
+          const cap = addSharpText(this, 0, 36, caption, {
+            fontSize: '15px',
+            fontStyle: 'bold',
+            color: '#f4f1ea'
+          }).setOrigin(0.5);
+
+          c.add([shadow, bg, sym, cap]);
+          bg.setInteractive({ useHandCursor: true });
+          bg.on('pointerdown', () => {
+            if (!this.answering) return;
+            bg.setPosition(3, 3);
+            handler();
+          });
+          bg.on('pointerup', () => bg.setPosition(0, 0));
+          bg.on('pointerout', () => bg.setPosition(0, 0));
+          c.bg = bg;
+          return c;
+        }
+
+        presentQuestion() {
+          if (this.qIndex >= GAME_BALANCE.totalQuestions) {
+            this.finishQuiz();
+            return;
+          }
+
+          const current = this.deck[this.qIndex];
+          this.progressText.setText(`第 ${this.qIndex + 1} / ${GAME_BALANCE.totalQuestions} 問`);
+          this.comboText.setText(this.combo >= 2 ? `${this.combo}連続正解中！` : '');
+          this.sectionTagText.setText(`【${current.sectionName}】`);
+          this.sectionTagBg.width = Math.max(240, this.sectionTagText.width + 34);
+
+          const len = current.q.length;
+          const fontSize = len > 115 ? '19px' : (len > 88 ? '21px' : '23px');
+          this.questionText.setStyle({ fontSize });
+          this.questionText.setText(current.q);
+
+          this.cardBg.setScale(0.97);
+          this.questionText.setAlpha(0.2);
+          this.tweens.add({
+            targets: this.cardBg,
+            scaleX: 1,
+            scaleY: 1,
+            duration: 150,
+            ease: 'Quad.easeOut'
+          });
+          this.tweens.add({
+            targets: this.questionText,
+            alpha: 1,
+            duration: 150
+          });
+
+          this.remaining = GAME_BALANCE.timeLimitSec;
+          this.lastWholeSec = Math.ceil(GAME_BALANCE.timeLimitSec);
+          this.answering = true;
+          this.dangerFrame.setAlpha(0);
+          this.urgentBadge.setAlpha(0);
+          this.gaugeContainer.setPosition(this.gaugeBaseX, this.gaugeBaseY);
+          this.gaugeContainer.setScale(1);
+          this.timeLabel.setColor('#1f2421');
+          this.btnMaru.bg.setPosition(0, 0);
+          this.btnBatsu.bg.setPosition(0, 0);
+          this.drawTimerGauge(1.0, 0);
+        }
+
+        drawTimerGauge(ratio, timeMs) {
+          const clamped = Phaser.Math.Clamp(ratio, 0, 1);
+          this.gaugeBar.clear();
+
+          let r, g, b;
+          if (clamped > 0.55) {
+            const t = (1 - clamped) / 0.45;
+            r = Math.round(34 + (234 - 34) * t);
+            g = Math.round(166 + (179 - 166) * t);
+            b = Math.round(91 + (8 - 91) * t);
+          } else {
+            const t = (0.55 - clamped) / 0.55;
+            r = Math.round(234 + (217 - 234) * Math.min(1, t * 1.2));
+            g = Math.round(179 * (1 - t));
+            b = Math.round(8 + 20 * t);
+          }
+
+          const dangerRatio = GAME_BALANCE.dangerThresholdSec / GAME_BALANCE.timeLimitSec;
+          if (clamped > 0 && clamped < dangerRatio * 0.85 && Math.sin(timeMs * 0.038) > 0.35) {
+            r = 255;
+            g = 95;
+            b = 110;
+          }
+
+          const colorInt = Phaser.Display.Color.GetColor(r, g, b);
+          const innerMaxW = this.gaugeWidth - 8;
+          const barW = Math.max(0, innerMaxW * clamped);
+          const leftX = 26 - innerMaxW / 2;
+
+          if (barW > 0) {
+            this.gaugeBar.fillStyle(colorInt, 1);
+            this.gaugeBar.fillRect(leftX, -9, barW, 18);
+            this.gaugeBar.fillStyle(0xffffff, 0.28);
+            this.gaugeBar.fillRect(leftX, -9, barW, 5);
+          }
+        }
+
+        update(time, delta) {
+          if (!this.answering) return;
+
+          this.remaining -= delta / 1000;
+          if (this.remaining <= 0) {
+            this.remaining = 0;
+            this.drawTimerGauge(0, time);
+            this.timeLabel.setText('0.0s');
+            this.submitAnswer(null, true);
+            return;
+          }
+
+          const ratio = this.remaining / GAME_BALANCE.timeLimitSec;
+          this.timeLabel.setText(`${this.remaining.toFixed(1)}s`);
+          this.drawTimerGauge(ratio, time);
+
+          const dangerSec = GAME_BALANCE.dangerThresholdSec;
+          const whole = Math.ceil(this.remaining);
+          if (whole < this.lastWholeSec) {
+            this.lastWholeSec = whole;
+            if (whole <= Math.ceil(dangerSec) && whole >= 1) {
+              sfx.playTick(true);
+            } else if (whole <= Math.ceil(dangerSec) + 2) {
+              sfx.playTick(false);
+            }
+          }
+
+          if (this.remaining <= dangerSec) {
+            const intensity = (dangerSec - this.remaining) / Math.max(0.1, dangerSec);
+            const jitter = 2.0 + intensity * 6.5;
+            this.gaugeContainer.x = this.gaugeBaseX + (Math.random() - 0.5) * jitter * 2;
+            this.gaugeContainer.y = this.gaugeBaseY + (Math.random() - 0.5) * jitter * 1.4;
+            const pulseScale = 1 + Math.sin(time * 0.032) * (0.025 + intensity * 0.035);
+            this.gaugeContainer.setScale(pulseScale);
+
+            this.dangerFrame.setAlpha(0.18 + (0.28 + intensity * 0.35) * (0.5 + 0.5 * Math.sin(time * 0.028)));
+            this.urgentBadge.setAlpha(0.65 + 0.35 * Math.sin(time * 0.04));
+            this.timeLabel.setColor('#c83e2b');
+          }
+        }
+
+        submitAnswer(userBool, isTimeout) {
+          if (!this.answering) return;
+          this.answering = false;
+
+          this.dangerFrame.setAlpha(0);
+          this.urgentBadge.setAlpha(0);
+          this.gaugeContainer.setPosition(this.gaugeBaseX, this.gaugeBaseY);
+          this.gaugeContainer.setScale(1);
+
+          const qItem = this.deck[this.qIndex];
+          const limit = GAME_BALANCE.timeLimitSec;
+          const spentSec = isTimeout ? limit : (limit - this.remaining);
+          this.totalAnswerTime += spentSec;
+
+          const isCorrect = !isTimeout && (userBool === qItem.a);
+          let gained = 0;
+
+          if (isCorrect) {
+            this.correctCount++;
+            this.combo++;
+            if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+
+            const sc = GAME_BALANCE.scoring;
+            const speedBonus = Math.round((this.remaining / limit) * sc.maxSpeedBonus);
+            const comboBonus = Math.min(this.combo * sc.comboStepBonus, sc.maxComboBonus);
+            gained = sc.basePoint + speedBonus + comboBonus;
+            this.score += gained;
+            this.scoreText.setText(`SCORE: ${this.score.toLocaleString()}`);
+            sfx.playCorrect(this.combo);
+            this.playRandomCorrectFX(gained);
+          } else {
+            this.combo = 0;
+            sfx.playWrong();
+            this.playRandomWrongFX(isTimeout);
+          }
+
+          this.history.push({
+            id: qItem.id,
+            num: this.qIndex + 1,
+            sectionName: qItem.sectionName,
+            q: qItem.q,
+            correctAnswer: qItem.a,
+            userAnswer: userBool,
+            isTimeout,
+            isCorrect,
+            spentSec,
+            gained,
+            exp: qItem.exp
+          });
+
+          this.time.delayedCall(GAME_BALANCE.transitionDelayMs, () => {
+            this.fxLayer.removeAll(true);
+            this.qIndex++;
+            this.presentQuestion();
+          });
+        }
+
+        playRandomCorrectFX(gained) {
+          const { width } = this.scale;
+          const cx = width / 2;
+          const cy = 356;
+          const variant = Phaser.Math.Between(0, 2);
+
+          if (variant === 0) {
+            const g = this.add.graphics();
+            g.lineStyle(12, 0x1d5c63, 1);
+            g.strokeCircle(0, 0, 86);
+            g.lineStyle(5, 0x1d5c63, 1);
+            g.strokeCircle(0, 0, 66);
+            g.setPosition(cx, cy).setScale(2.1).setAlpha(0.15);
+            this.fxLayer.add(g);
+
+            this.tweens.add({
+              targets: g,
+              scaleX: 1,
+              scaleY: 1,
+              alpha: 0.95,
+              duration: 210,
+              ease: 'Back.easeOut'
+            });
+
+            for (let i = 0; i < 18; i++) {
+              const p = this.add.rectangle(cx, cy, 10, 10, i % 2 === 0 ? 0x1d5c63 : 0xe6be68);
+              this.fxLayer.add(p);
+              const ang = (Math.PI * 2 * i) / 18;
+              const dist = Phaser.Math.Between(90, 185);
+              this.tweens.add({
+                targets: p,
+                x: cx + Math.cos(ang) * dist,
+                y: cy + Math.sin(ang) * dist,
+                angle: Phaser.Math.Between(-180, 180),
+                alpha: 0,
+                duration: 520,
+                ease: 'Cubic.easeOut'
+              });
+            }
+          } else if (variant === 1) {
+            const ring = this.add.circle(cx, cy, 30).setStrokeStyle(10, 0xe6be68);
+            const badge = addSharpText(this, cx, cy, '◎ 正解！', {
+              fontSize: '44px',
+              fontStyle: 'bold',
+              color: '#1d5c63',
+              backgroundColor: '#fbf9f4',
+              padding: { x: 18, y: 8 }
+            }).setOrigin(0.5).setScale(0.3);
+            this.fxLayer.add([ring, badge]);
+
+            this.tweens.add({
+              targets: ring,
+              scaleX: 5.5,
+              scaleY: 5.5,
+              alpha: 0,
+              duration: 480,
+              ease: 'Quad.easeOut'
+            });
+            this.tweens.add({
+              targets: badge,
+              scaleX: 1.05,
+              scaleY: 1.05,
+              y: cy - 16,
+              duration: 260,
+              ease: 'Back.easeOut'
+            });
+          } else {
+            const banner = this.add.rectangle(cx, cy, width - 90, 68, 0x1d5c63, 0.94)
+              .setStrokeStyle(3, 0x1f2421);
+            const txt = addSharpText(this, cx, cy, `NICE!  +${gained} pt`, {
+              fontSize: '30px',
+              fontStyle: 'bold',
+              color: '#f9d67a'
+            }).setOrigin(0.5);
+            this.fxLayer.add([banner, txt]);
+            banner.setScale(1, 0.1);
+            this.tweens.add({ targets: banner, scaleY: 1, duration: 160, ease: 'Back.easeOut' });
+
+            for (let i = 0; i < 14; i++) {
+              const sx = cx + Phaser.Math.Between(-210, 210);
+              const sy = cy + Phaser.Math.Between(10, 90);
+              const star = this.add.image(sx, sy, 'pixel_star').setTint(0xfacc15).setScale(1.1);
+              this.fxLayer.add(star);
+              this.tweens.add({
+                targets: star,
+                y: sy - Phaser.Math.Between(90, 170),
+                alpha: 0,
+                angle: 90,
+                duration: 500,
+                ease: 'Sine.easeOut'
+              });
+            }
+          }
+
+          const pop = addSharpText(this, cx, cy + 95, `+${gained} pt`, {
+            fontSize: '24px',
+            fontStyle: 'bold',
+            color: '#1d5c63',
+            stroke: '#ffffff',
+            strokeThickness: 5
+          }).setOrigin(0.5);
+          this.fxLayer.add(pop);
+          this.tweens.add({
+            targets: pop,
+            y: cy + 58,
+            alpha: 0,
+            duration: 560,
+            ease: 'Quad.easeOut'
+          });
+        }
+
+        playRandomWrongFX(isTimeout) {
+          const { width } = this.scale;
+          const cx = width / 2;
+          const cy = 356;
+          const variant = isTimeout ? 2 : Phaser.Math.Between(0, 2);
+
+          if (variant === 0) {
+            this.cameras.main.shake(220, 0.012);
+            const g = this.add.graphics();
+            g.lineStyle(14, 0xc83e2b, 1);
+            g.lineBetween(-70, -70, 70, 70);
+            g.lineBetween(70, -70, -70, 70);
+            g.setPosition(cx, cy).setScale(1.7);
+            this.fxLayer.add(g);
+            this.tweens.add({
+              targets: g,
+              scaleX: 1,
+              scaleY: 1,
+              duration: 180,
+              ease: 'Back.easeOut'
+            });
+          } else if (variant === 1) {
+            const s1 = this.add.rectangle(cx, cy, 240, 12, 0xc83e2b).setAngle(38).setScale(0, 1);
+            const s2 = this.add.rectangle(cx, cy, 240, 12, 0xc83e2b).setAngle(-38).setScale(0, 1);
+            this.fxLayer.add([s1, s2]);
+            this.tweens.add({ targets: s1, scaleX: 1, duration: 120 });
+            this.tweens.add({ targets: s2, scaleX: 1, duration: 120, delay: 90 });
+            this.tweens.add({
+              targets: this.cardBg,
+              x: width / 2 + 9,
+              yoyo: true,
+              repeat: 3,
+              duration: 45
+            });
+          } else {
+            this.cameras.main.shake(180, 0.009);
+            const label = isTimeout ? 'TIME UP! 不正解' : '× 不正解';
+            const tag = addSharpText(this, cx, cy - 90, label, {
+              fontSize: '34px',
+              fontStyle: 'bold',
+              color: '#ffffff',
+              backgroundColor: '#c83e2b',
+              padding: { x: 20, y: 10 }
+            }).setOrigin(0.5).setAngle(-6);
+            this.fxLayer.add(tag);
+            this.tweens.add({
+              targets: tag,
+              y: cy,
+              angle: -3,
+              duration: 240,
+              ease: 'Bounce.easeOut'
+            });
+          }
+        }
+
+        finishQuiz() {
+          const avgSec = this.totalAnswerTime / GAME_BALANCE.totalQuestions;
+          const mineral = rollMineralByScore(this.score);
+
+          AppState.lastResult = {
+            score: this.score,
+            correctCount: this.correctCount,
+            maxCombo: this.maxCombo,
+            avgSec,
+            mineral,
+            history: this.history
+          };
+
+          this.scene.start('ResultScene');
+        }
+      }
+
+      /* =========================================================================
+       * 8. ResultScene（得点集計・ドット絵鉱物の回転＆輝き演出・解説一覧連携）
+       * ========================================================================= */
+      class ResultScene extends Phaser.Scene {
+        constructor() {
+          super({ key: 'ResultScene' });
+        }
+
+        create() {
+          const { width, height } = this.scale;
+          drawPaperBackground(this);
+          drawBlackHeader(this);
+
+          const res = AppState.lastResult;
+          const mineral = res.mineral;
+          const rMeta = RARITY_META[mineral.rarity];
+
+          sfx.playGemReveal(mineral.rarity);
+
+          const scoreBoxY = 148;
+          this.add.rectangle(width / 2, scoreBoxY, width - 68, 106, 0xfbf9f4)
+            .setStrokeStyle(3, 0x1f2421);
+
+          addSharpText(this, width / 2, scoreBoxY - 24, `総合スコア: ${res.score.toLocaleString()} pt`, {
+            fontSize: '28px',
+            fontStyle: 'bold',
+            color: '#c83e2b'
+          }).setOrigin(0.5);
+
+          addSharpText(
+            this,
+            width / 2,
+            scoreBoxY + 22,
+            `正解数: ${res.correctCount} / ${GAME_BALANCE.totalQuestions} 問   ｜   平均回答: ${res.avgSec.toFixed(1)} 秒   ｜   最大連続正解: ${res.maxCombo}`,
+            {
+              fontSize: '15px',
+              fontStyle: 'bold',
+              color: '#2b302c'
+            }
+          ).setOrigin(0.5);
+
+          const stageY = 398;
+          const stageH = 340;
+          this.add.rectangle(width / 2 + 5, stageY + 5, width - 68, stageH, 0x2b302c);
+          this.add.rectangle(width / 2, stageY, width - 68, stageH, 0x161a1d)
+            .setStrokeStyle(3, 0x1f2421);
+
+          this.add.rectangle(width / 2, stageY, width - 84, stageH - 16)
+            .setStrokeStyle(1, 0x8d7748);
+
+          this.haloGraphics = this.add.graphics().setPosition(width / 2, stageY - 24);
+          this.drawHaloRays(rMeta.glow);
+
+          const badgeY = stageY - 132;
+          const rarityBox = this.add.rectangle(width / 2, badgeY, 276, 36, Phaser.Display.Color.HexStringToColor(rMeta.badgeBg).color)
+            .setStrokeStyle(2, Phaser.Display.Color.HexStringToColor(rMeta.border).color);
+          const rarityTxt = addSharpText(this, width / 2, badgeY, `RARITY : ${rMeta.label}  （${rMeta.title}）`, {
+            fontSize: '15px',
+            fontStyle: 'bold',
+            color: rMeta.color
+          }).setOrigin(0.5);
+
+          this.tweens.add({
+            targets: [rarityBox, rarityTxt],
+            scaleX: 1.04,
+            scaleY: 1.04,
+            yoyo: true,
+            repeat: -1,
+            duration: 900,
+            ease: 'Sine.easeInOut'
+          });
+
+          const frameKeys = ensureMineralTextures(this, mineral);
+          const animKey = `spin_${mineral.id}`;
+          if (!this.anims.exists(animKey)) {
+            this.anims.create({
+              key: animKey,
+              frames: frameKeys.map(k => ({ key: k })),
+              frameRate: 8,
+              repeat: -1
+            });
+          }
+
+          this.gemSprite = this.add.sprite(width / 2, stageY - 22, frameKeys[0]).setScale(1.18);
+          this.gemSprite.play(animKey);
+
+          if (this.game.renderer.type === Phaser.WEBGL && typeof this.gemSprite.enableFilters === 'function') {
+            try {
+              this.gemSprite.enableFilters();
+              if (this.gemSprite.filters && this.gemSprite.filters.internal && typeof this.gemSprite.filters.internal.addGlow === 'function') {
+                this.gemSprite.filters.internal.addGlow(rMeta.glow, 3.5, 0, 1, false, 8, 8);
+              }
+            } catch (_) {
+              // Canvasフォールバック時はスキップ
+            }
+          }
+
+          this.tweens.add({
+            targets: this.gemSprite,
+            y: stageY - 30,
+            yoyo: true,
+            repeat: -1,
+            duration: 1400,
+            ease: 'Sine.easeInOut'
+          });
+
+          this.sparkleTimer = this.time.addEvent({
+            delay: 230,
+            loop: true,
+            callback: () => this.spawnGemSparkle(width / 2, stageY - 24, rMeta.glow)
+          });
+
+          addSharpText(this, width / 2, stageY + 104, mineral.name, {
+            fontSize: '26px',
+            fontStyle: 'bold',
+            color: '#f7f4ed'
+          }).setOrigin(0.5);
+
+          addSharpText(this, width / 2, stageY + 136, `— ${mineral.en} —`, {
+            fontSize: '15px',
+            color: '#cbd5e1'
+          }).setOrigin(0.5);
+
+          createInkButton(
+            this,
+            width / 2,
+            height - 134,
+            width - 72,
+            58,
+            `全${GAME_BALANCE.totalQuestions}問の回答結果・解説を見る`,
+            '各問題の正誤と根拠条文・解説を一覧で確認',
+            0x1d5c63,
+            '#ffffff',
+            () => openReviewModal(res)
+          );
+
+          const halfW = (width - 88) / 2;
+          createInkButton(
+            this,
+            36 + halfW / 2,
+            height - 62,
+            halfW,
+            48,
+            '同じ単元で再挑戦',
+            null,
+            0xc83e2b,
+            '#ffffff',
+            () => this.scene.start('QuizScene')
+          );
+
+          createInkButton(
+            this,
+            width - 36 - halfW / 2,
+            height - 62,
+            halfW,
+            48,
+            '単元選択へ戻る',
+            null,
+            0xeae4d7,
+            '#1f2421',
+            () => this.scene.start('TitleScene')
+          );
+        }
+
+        drawHaloRays(glowColor) {
+          this.haloGraphics.clear();
+          this.haloGraphics.lineStyle(2, glowColor, 0.25);
+          this.haloGraphics.strokeCircle(0, 0, 88);
+          this.haloGraphics.lineStyle(1, glowColor, 0.18);
+          for (let i = 0; i < 12; i++) {
+            const a = (Math.PI * 2 * i) / 12;
+            this.haloGraphics.lineBetween(
+              Math.cos(a) * 56,
+              Math.sin(a) * 56,
+              Math.cos(a) * 102,
+              Math.sin(a) * 102
+            );
+          }
+        }
+
+        spawnGemSparkle(cx, cy, tintHex) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = Phaser.Math.Between(32, 92);
+          const x = cx + Math.cos(ang) * rad;
+          const y = cy + Math.sin(ang) * rad * 0.85;
+          const sp = this.add.image(x, y, 'pixel_star')
+            .setTint(Math.random() > 0.35 ? 0xffffff : tintHex)
+            .setScale(0.2);
+
+          this.tweens.add({
+            targets: sp,
+            scaleX: Phaser.Math.FloatBetween(0.7, 1.25),
+            scaleY: Phaser.Math.FloatBetween(0.7, 1.25),
+            angle: 90,
+            yoyo: true,
+            duration: 380,
+            onComplete: () => sp.destroy()
+          });
+        }
+
+        update(_, delta) {
+          if (this.haloGraphics) {
+            this.haloGraphics.rotation += delta * 0.00035;
+          }
+        }
+      }
+
+      /* =========================================================================
+       * 9. 解説一覧DOMモーダル制御 ＆ Phaser 4 起動
+       * ========================================================================= */
+      const modalEl = document.getElementById('review-modal');
+      const summaryEl = document.getElementById('review-summary-bar');
+      const listEl = document.getElementById('review-list');
+      const closeBtnEl = document.getElementById('review-close-btn');
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function openReviewModal(result) {
+        summaryEl.innerHTML =
+          `<span>正解: ${result.correctCount} / ${GAME_BALANCE.totalQuestions} 問</span>` +
+          `<span>総合得点: ${result.score.toLocaleString()} pt</span>` +
+          `<span>鑑定鉱物: [${escapeHtml(result.mineral.rarity)}] ${escapeHtml(result.mineral.name)}</span>`;
+
+        listEl.innerHTML = result.history.map(item => {
+          const correctMark = item.correctAnswer ? '○' : '×';
+          const userMark = item.isTimeout
+            ? '時間切れ'
+            : (item.userAnswer ? '○' : '×');
+          const statusClass = item.isCorrect ? 'correct' : 'wrong';
+          const badgeClass = item.isCorrect ? 'ok' : 'ng';
+          const badgeLabel = item.isCorrect ? '正解' : '不正解';
+
+          return `
+            <div class="review-item ${statusClass}">
+              <div class="review-meta">
+                <span>
+                  <span class="badge-judge ${badgeClass}">${badgeLabel}</span>
+                  &nbsp;第${item.num}問 【${escapeHtml(item.sectionName)}】 <small style="color:#6b726e;">(ID: ${escapeHtml(item.id || '-')})</small>
+                </span>
+                <span>あなたの回答: <strong>${userMark}</strong> ／ 正解: <strong>${correctMark}</strong> （${item.spentSec.toFixed(1)}秒）</span>
+              </div>
+              <p class="review-q">${escapeHtml(item.q)}</p>
+              <p class="review-exp"><strong>【解説】</strong>${escapeHtml(item.exp)}</p>
+            </div>
+          `;
+        }).join('');
+
+        modalEl.classList.add('is-open');
+        listEl.scrollTop = 0;
+      }
+
+      closeBtnEl.addEventListener('click', () => {
+        sfx.playClick();
+        modalEl.classList.remove('is-open');
+      });
+
+      modalEl.addEventListener('click', (e) => {
+        if (e.target === modalEl) {
+          modalEl.classList.remove('is-open');
+        }
+      });
+
+      const gameConfig = {
+        type: Phaser.AUTO,
+        parent: 'game-container',
+        width: 640,
+        height: 820,
+        backgroundColor: '#f4f1ea',
+        render: {
+          antialias: true,
+          roundPixels: true
+        },
+        scale: {
+          mode: Phaser.Scale.FIT,
+          autoCenter: Phaser.Scale.CENTER_BOTH
+        },
+        scene: [BootScene, TitleScene, QuizScene, ResultScene]
+      };
+
+      new Phaser.Game(gameConfig);
+    })();
+  </script>
+</body>
+</html>
